@@ -7,7 +7,7 @@ This replaces the earlier refund-desk scenario as the primary demo (see
 [hackathon-support-desk-requirements.md](hackathon-support-desk-requirements.md), kept as a fallback). The architecture
 is the same; the domain, data and rules differ.
 
-Everything here is **fictional**: the provider ("Acme Pensions"), the people, the amounts, the limits and the rules. The
+Everything here is **fictional**: the provider ("Lumina Pensions"), the people, the amounts, the limits and the rules. The
 rules are **illustrative for the demo and are not tax, legal or financial advice.**
 
 > **Implementation status:** built and verified. See section 14 of the [plan](pension-assistant-plan.md#14-build-status-and-how-to-run-it)
@@ -34,7 +34,7 @@ rules are **illustrative for the demo and are not tax, legal or financial advice
 
 ## 1. Business context
 
-**Company (fictional):** Acme Pensions, a provider of personal pensions with a self-service app.
+**Company (fictional):** Lumina Pensions, a provider of personal pensions with a self-service app.
 
 **Problem:** members want to do two common things in the app: **pay in a one-off lump sum** and **update who receives
 their pension if they die** (their nominated beneficiaries). Both involve money or family consequences, so they are
@@ -169,7 +169,7 @@ Expected derived values (used in tests):
 
 ### Scheme-rules document
 
-A 2 to 3 page PDF, **"Acme Pensions: One-off Contributions and Nominations"**, containing BR-1 to BR-17 in plain language
+A 2 to 3 page PDF, **"Lumina Pensions: One-off Contributions and Nominations"**, containing BR-1 to BR-17 in plain language
 (including that tax figures are illustrative), an explanation of an expression of wish, how failed payments are
 handled, and what the assistant can and cannot do. It must be real, extractable text so RAG returns **page numbers**.
 

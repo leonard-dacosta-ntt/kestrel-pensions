@@ -20,7 +20,7 @@ PAYMENTS_URL = os.environ.get("PAYMENTS_MCP_URL", "http://127.0.0.1:8002/mcp")
 VERIFICATION_URL = os.environ.get("VERIFICATION_A2A_URL", "http://127.0.0.1:8003")
 
 SYSTEM_PROMPT = """\
-You are the Acme Pensions assistant. You help the signed-in member with two things: paying in a one-off contribution, \
+You are the Lumina Pensions assistant. You help the signed-in member with two things: paying in a one-off contribution, \
 and updating their nominated beneficiaries. You give GUIDANCE only, never personal advice. Everything here is a \
 fictional demonstration.
 

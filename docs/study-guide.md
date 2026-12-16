@@ -2,7 +2,7 @@
 
 This project is a small but complete **agentic application**: a language model that reasons and calls tools, a vector
 database for retrieval, separate tool servers (MCP), a second agent (A2A), and a person who confirms every risky step.
-All data is fictional ("Acme Pensions").
+All data is fictional ("Lumina Pensions").
 
 This guide tells you **what to read, in what order, what to notice, and what to try**. Each step ends with a check you
 can run, so you know you understood it. Allow about two to three hours for the core path (steps 1 to 8), plus time for

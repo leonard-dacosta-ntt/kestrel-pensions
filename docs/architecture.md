@@ -10,7 +10,7 @@ carefully:
 
 | Page | What it is |
 |---|---|
-| **My pension** (the main one) | A fictional pension assistant ("Acme Pensions"). The member pays in a one-off contribution and changes beneficiaries by talking to it. It combines a language model, retrieval from a vector database (RAG), tools, MCP, a second agent (A2A) and human confirmation |
+| **My pension** (the main one) | A fictional pension assistant ("Lumina Pensions"). The member pays in a one-off contribution and changes beneficiaries by talking to it. It combines a language model, retrieval from a vector database (RAG), tools, MCP, a second agent (A2A) and human confirmation |
 | **Case queue** | What a colleague sees: requests the assistant handed over because a person must decide. Shows a live badge of unread cases on the menu |
 | **Chat** | A plain chatbot on the same model |
 | **Agentic RAG** | Upload a PDF and ask questions. The answer is grounded in the PDF with page citations, and falls back to a web search only when the PDF has nothing relevant |

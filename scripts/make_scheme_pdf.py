@@ -6,7 +6,7 @@ from fpdf import FPDF
 
 OUT = Path(__file__).resolve().parents[1] / "src" / "ai_chat_2026_12" / "pension" / "scheme_rules.pdf"
 
-TITLE = "Acme Pensions: One-off Contributions and Nominations"
+TITLE = "Lumina Pensions: One-off Contributions and Nominations"
 NOTE = (
     "Demo scheme rules. This is a fictional document for a software demonstration. All figures are illustrative "
     "and are not tax, legal or financial advice."

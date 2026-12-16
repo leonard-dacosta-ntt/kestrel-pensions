@@ -2,7 +2,7 @@
 
 A Streamlit application that grew into a small, complete example of an **agentic application**: a language model that
 reasons and calls tools, a vector database for retrieval, separate tool servers (MCP), a second agent (A2A), and a human
-who confirms every risky step. Everything is fictional: the provider "Acme Pensions", the people, the accounts, the amounts.
+who confirms every risky step. Everything is fictional: the provider "Lumina Pensions", the people, the accounts, the amounts.
 
 New to the code? Start with **[docs/study-guide.md](docs/study-guide.md)**: it gives a reading order and exercises.
 
