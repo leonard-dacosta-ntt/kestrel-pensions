@@ -24,10 +24,21 @@ def explain_failure(exc: Exception) -> str:
 AVATARS = {"user": "🧑‍💻", "assistant": "✨"}
 
 
-def render_message(message: dict) -> None:
-    """Draw one chat message; assistant messages may carry retrieved `chunks`."""
+def render_message(message: dict, expand_tools: bool = False) -> None:
+    """Draw one chat message; assistant messages may carry retrieved `chunks` and the tool calls they made.
+
+    `expand_tools` keeps the tool-call list open (used for the latest reply, so it does not collapse after a run).
+    """
     with st.chat_message(message["role"], avatar=AVATARS[message["role"]]):
-        st.markdown(message["content"])
+        tools = message.get("tools")
+        if tools:
+            with st.expander(f"🔧 {len(tools)} tool call{'s' if len(tools) != 1 else ''}", expanded=expand_tools):
+                for call in tools:
+                    st.markdown(f"**{call.get('name')}** `{call.get('input', '')}`")
+                    if call.get("result"):
+                        st.caption(f"↳ {call['result']}")
+        if message["content"]:
+            st.markdown(message["content"])
         if message.get("chunks"):
             with st.expander("Retrieved chunks for this question"):
                 st.text(message["chunks"])
@@ -35,8 +46,8 @@ def render_message(message: dict) -> None:
 
 def render_history(messages: list[dict]) -> None:
     """Draw every message of a conversation."""
-    for message in messages:
-        render_message(message)
+    for i, message in enumerate(messages):
+        render_message(message, expand_tools=i == len(messages) - 1)
 
 
 def clear_button(key: str) -> bool:

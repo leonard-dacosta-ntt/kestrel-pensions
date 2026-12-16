@@ -291,18 +291,23 @@ def _run(agent_input: Any) -> None:
     messages: list[dict] = ss[MESSAGES]
     try:
         with st.chat_message("assistant", avatar=AVATARS["assistant"]):
-            step = st.status("Working on it…", expanded=False)
-            steps: list[str] = []
+            step = st.status("Working on it…", expanded=True)
+            shown: set[str] = set()
 
             def on_step(label: str) -> None:
-                """Show the step the assistant has reached, once each."""
-                if label not in steps:
-                    steps.append(label)
-                    step.update(label=label)
-                    step.write(label)
+                """Show the step the assistant has reached."""
+                step.update(label=label)
 
-            result, _ = stream_reply(ss[AGENT], agent_input, on_step)
-            step.update(label="Done", state="complete")
+            def on_call(call: dict[str, Any]) -> None:
+                """Show each tool call as it starts, and its result when it comes back."""
+                if call["id"] not in shown:
+                    shown.add(call["id"])
+                    step.write(f"🔧 **{call['name']}** `{call.get('input', '')}`")
+                if "result" in call:
+                    step.write(f"↳ {call['result']}")
+
+            result, calls = stream_reply(ss[AGENT], agent_input, on_step, on_call)
+            step.update(label="Done", state="complete", expanded=True)
     except Exception as exc:  # keep the page usable, say what happened, and make sure it can recover
         log.exception("The assistant failed while handling a request")
         _recover_assistant()
@@ -314,8 +319,8 @@ def _run(agent_input: Any) -> None:
         ss[PENDING] = [{"id": i.id, "name": i.name, "reason": i.reason} for i in result.interrupts]
     else:
         ss[PENDING] = []
-    if text:
-        messages.append({"role": "assistant", "content": text})
+    if text or calls:
+        messages.append({"role": "assistant", "content": text, "tools": calls})
     _stash_active()
 
 

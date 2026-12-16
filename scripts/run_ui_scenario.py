@@ -54,7 +54,7 @@ for _ in range(10):
 print("steps clicked:", " > ".join(steps), f"({time.time() - started:.0f}s)")
 metrics = {m.label: m.value for m in at.metric}
 print("pot value now:", metrics.get("Pot value"), "| added this year:", metrics.get("Added this year"))
-print("last assistant reply:", " ".join(at.chat_message[-1].markdown[0].value.split())[:300])
+print("last assistant reply:", " ".join(at.chat_message[-1].markdown[-1].value.split())[:300])
 ok = (
     steps == ["payment card", "bank panel", "nomination card"]
     and metrics.get("Pot value") == "£52,000.00"

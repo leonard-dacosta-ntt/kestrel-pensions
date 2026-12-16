@@ -52,3 +52,35 @@ def test_the_page_shows_a_streamed_reply():
         for m in at.session_state["pension_messages"]
         if m["role"] == "assistant"
     )
+
+
+def test_tool_calls_are_captured_with_their_results_and_kept_on_the_message():
+    from ai_chat_2026_12.ui.streaming import merge_call, tool_calls_in
+
+    calls: list[dict] = []
+    for event in [
+        {"message": {"content": [{"toolUse": {"toolUseId": "a", "name": "t", "input": {"x": 1}}}]}},
+        {
+            "message": {
+                "content": [{"toolResult": {"toolUseId": "a", "status": "success", "content": [{"text": "ok"}]}}]
+            }
+        },
+    ]:
+        for update in tool_calls_in(event):
+            merge_call(calls, update)
+    assert calls == [{"id": "a", "name": "t", "input": '{"x": 1}', "result": "ok", "status": "success"}]
+
+
+def test_the_page_keeps_tool_calls_with_the_reply():
+    script = (
+        "from ai_chat_2026_12.ui import pension_page\n"
+        "from tests.pension_fakes import FakeStreamingAgent\n"
+        "pension_page.build_assistant = lambda ctx: FakeStreamingAgent([('end', 'Answer')] * 3)\n"
+        "pension_page.render()\n"
+    )
+    reset_services()
+    at = AppTest.from_string(script, default_timeout=60).run()
+    at.chat_input[0].set_value("hello").run()
+    assert not at.exception
+    reply = [m for m in at.session_state["pension_messages"] if m["role"] == "assistant"][-1]
+    assert reply["tools"][0]["name"] == "search_rules" and reply["tools"][0]["result"] == "Limit is 40,000"

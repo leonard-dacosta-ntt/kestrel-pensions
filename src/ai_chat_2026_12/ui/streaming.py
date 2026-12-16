@@ -7,6 +7,7 @@ bridge: a helper thread runs the agent and hands each event over through a queue
 from __future__ import annotations
 
 import asyncio
+import json
 import queue
 import threading
 from collections.abc import Callable, Iterator
@@ -71,22 +72,84 @@ def step_label(event: dict[str, Any]) -> str | None:
     return TOOL_LABELS.get(tool["name"], GENERIC_STEP)
 
 
-def stream_reply(agent: Any, agent_input: Any, on_step: Callable[[str], None] | None = None) -> tuple[Any, str]:
-    """Run the agent and draw its words as they arrive. Returns (final result, the words streamed).
+MAX_SHOWN = 600  # characters of one tool input or result kept for display
 
-    `on_step` is told the label of each tool step as it starts. Must be called inside the container where the words
+
+def _short(value: Any) -> str:
+    """A tool input or result as readable text, cut to a sensible length."""
+    if isinstance(value, str):
+        text = value
+    else:
+        try:
+            text = json.dumps(value, ensure_ascii=False, default=str)
+        except TypeError, ValueError:
+            text = str(value)
+    return text if len(text) <= MAX_SHOWN else text[:MAX_SHOWN] + "…"
+
+
+def tool_calls_in(event: dict[str, Any]) -> list[dict[str, Any]]:
+    """Tool calls started or finished by a whole-message event: [{'id','name','input'}] or [{'id','result','status'}]."""
+    message = event.get("message")
+    if not isinstance(message, dict):
+        return []
+    found = []
+    for block in message.get("content") or []:
+        if not isinstance(block, dict):
+            continue
+        if "toolUse" in block:
+            use = block["toolUse"]
+            found.append({"id": use.get("toolUseId"), "name": use.get("name"), "input": _short(use.get("input"))})
+        elif "toolResult" in block:
+            res = block["toolResult"]
+            texts = [c.get("text", "") for c in res.get("content") or [] if isinstance(c, dict)]
+            found.append({"id": res.get("toolUseId"), "result": _short("\n".join(texts)), "status": res.get("status")})
+    return found
+
+
+def merge_call(calls: list[dict[str, Any]], update: dict[str, Any]) -> dict[str, Any] | None:
+    """Add a started call, or attach a result to the call with the same id. Returns the call that changed.
+
+    A result whose call is not in this run (a paused confirmation resumed from an earlier run) is ignored: returns None.
+    """
+    for call in calls:
+        if call["id"] == update["id"]:
+            call.update(update)
+            return call
+    if "name" not in update:
+        return None
+    call = dict(update)
+    calls.append(call)
+    return call
+
+
+def stream_reply(
+    agent: Any,
+    agent_input: Any,
+    on_step: Callable[[str], None] | None = None,
+    on_call: Callable[[dict[str, Any]], None] | None = None,
+) -> tuple[Any, list[dict[str, Any]]]:
+    """Run the agent and draw its words as they arrive. Returns (final result, the tool calls made).
+
+    `on_step` is told the plain label of each tool step as it starts; `on_call` is told each tool call (name, input,
+    later its result) as it starts and again when it finishes. Must be called inside the container where the words
     should appear.
     """
     holder: dict[str, Any] = {}
+    calls: list[dict[str, Any]] = []
 
     def words() -> Iterator[str]:
         for event in stream_events(agent, agent_input):
             if "result" in event:
                 holder["result"] = event["result"]
-            elif (label := step_label(event)) and on_step:
+                continue
+            for update in tool_calls_in(event):
+                call = merge_call(calls, update)
+                if call and on_call:
+                    on_call(call)
+            if (label := step_label(event)) and on_step:
                 on_step(label)
             elif isinstance(event.get("data"), str):
                 yield event["data"]
 
-    streamed = st.write_stream(words)
-    return holder.get("result"), streamed if isinstance(streamed, str) else ""
+    st.write_stream(words)
+    return holder.get("result"), calls

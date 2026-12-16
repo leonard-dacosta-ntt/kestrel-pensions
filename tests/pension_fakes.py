@@ -153,6 +153,20 @@ class FakeStreamingAgent(FakeAgent):
         result = self(agent_input)
         yield {"current_tool_use": {"name": "search_rules"}}
         yield {"current_tool_use": {"name": "search_rules"}}
+        yield {
+            "message": {
+                "role": "assistant",
+                "content": [{"toolUse": {"toolUseId": "t1", "name": "search_rules", "input": {"query": "limit"}}}],
+            }
+        }
+        yield {
+            "message": {
+                "role": "user",
+                "content": [
+                    {"toolResult": {"toolUseId": "t1", "status": "success", "content": [{"text": "Limit is 40,000"}]}}
+                ],
+            }
+        }
         for word in str(result._text).split(" "):
             yield {"data": word + " "}
         yield {"result": result}
