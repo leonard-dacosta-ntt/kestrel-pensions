@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 
 import weaviate
 from openai import OpenAI
 
 from ai_chat_2026_12.config import get_settings
+
+log = logging.getLogger(__name__)
 
 
 @lru_cache
@@ -32,8 +35,8 @@ def get_weaviate_client() -> weaviate.WeaviateClient:
         if existing.is_ready():
             return existing
         existing.close()
-    except Exception:
-        pass  # nothing running yet
+    except Exception as exc:
+        log.info("No running vector database to reuse (%s); starting an embedded one", exc)
     return weaviate.connect_to_embedded(
         persistence_data_path=s.weaviate_data_path,
         version=s.weaviate_version,

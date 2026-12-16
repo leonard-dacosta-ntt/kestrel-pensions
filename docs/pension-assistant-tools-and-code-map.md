@@ -274,7 +274,8 @@ ai_chat_2026_12/
 │   ├── run_edge_scenarios.py   Live edge cases (limits, validation, injection, other members' data...)
 │   ├── run_approval_scenario.py  Live under-18 flow including the colleague's approval
 │   ├── run_demo_prompts.py     Runs the two beneficiary demo prompts exactly as shown in the app
-│   └── run_ui_scenario.py      Drives the real page headlessly and clicks every card
+│   ├── run_ui_scenario.py      Drives the real page headlessly and clicks every card
+│   └── measure_model_usage.py  Measures model calls, tokens and tool calls for one scenario
 ├── src/ai_chat_2026_12/
 │   ├── config.py               The only reader of environment variables; timeouts and limits
 │   ├── clients.py              OpenAI and vector-database client factories
@@ -306,9 +307,10 @@ ai_chat_2026_12/
 │       ├── colleague_page.py   Case queue: acknowledge, approve and apply, reject, resolve
 │       ├── cards.py            Confirmation cards and the mock bank panel (native, from real arguments)
 │       ├── pension_state.py    Case queue / audit / activity shared across browser sessions
-│       ├── theme.py, components.py   Styling, page width, shared chat widgets
+│       ├── menu.py             The sidebar menu, with a live badge of unread cases on "Case queue"
+│       ├── theme.py, components.py   Styling, page width, shared chat widgets and the plain-language failure message
 │       └── chat_page.py, rag_page.py   The two original pages
-└── tests/                      162 tests (see section 10)
+└── tests/                      Automated tests (see section 10; run `poetry run pytest` for the count)
 ```
 
 Runtime folders that are created while running and git-ignored: `.run/` (logs), `.weaviate_data/` (the vector
@@ -380,6 +382,9 @@ caused the "get_rag() takes 0 positional arguments" error.
 | `test_neutrality.py` | No real company or vendor names anywhere in the project |
 | `test_services_http.py` | The running services over real MCP and HTTP (skipped if they are down) |
 | `test_pension_ui.py` | The pages headlessly: cards, bank panel, colleague actions, shared queue, refresh, errors |
+| `test_error_handling.py` | Malformed requests get a 400, failures are logged, pages explain a failed model call |
+| `test_menu.py` | What counts as unread, how the badge is drawn, that the menu follows new cases |
+| `test_docs.py` | The docs index, the paths named in documents, the structure map and the versions table stay accurate |
 | `pension_fakes.py` | Test helpers (fake clients, fake assistant, fake events) |
 | `test_chunking.py`, `test_config.py`, `test_rag_service.py` | The generic building blocks |
 

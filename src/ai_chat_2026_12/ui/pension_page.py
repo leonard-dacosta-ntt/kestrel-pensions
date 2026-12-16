@@ -27,7 +27,7 @@ from ai_chat_2026_12.pension.agent import (
 from ai_chat_2026_12.pension.knowledge import ensure_indexed, get_scheme_rag
 from ai_chat_2026_12.pension.mock_data import fresh_members
 from ai_chat_2026_12.ui import cards, theme
-from ai_chat_2026_12.ui.components import render_history, render_message
+from ai_chat_2026_12.ui.components import failure_reason, render_history, render_message
 from ai_chat_2026_12.ui.pension_state import clear_logs, get_logs
 
 MEMBER = "pension_member"
@@ -225,13 +225,18 @@ def _sidebar() -> str:
         if st.button(
             "Reset demo data", width="stretch", help="Restores the fictional members and clears this session."
         ):
-            for url in (PENSION_URL.removesuffix("/mcp"), PAYMENTS_URL.removesuffix("/mcp")):
+            failed = []
+            for label, url in (("pension", PENSION_URL), ("payments", PAYMENTS_URL)):
                 try:
-                    httpx.post(url + "/internal/reset", timeout=5)
+                    httpx.post(url.removesuffix("/mcp") + "/internal/reset", timeout=5).raise_for_status()
                 except httpx.HTTPError:
-                    pass
-            reset_demo_state()
-            st.rerun()
+                    log.warning("Could not reset the %s service", label, exc_info=True)
+                    failed.append(label)
+            if failed:  # say so: do not pretend the data was restored
+                st.error(f"Could not reset the {' and '.join(failed)} service. Nothing was changed.")
+            else:
+                reset_demo_state()
+                st.rerun()
     if not all(status.values()):
         down = ", ".join(label for label, up in status.items() if not up)
         st.error(f"Not running: {down}. Start everything with `scripts/run_demo.sh`.")
@@ -246,14 +251,8 @@ log = logging.getLogger("pension.ui")
 def _explain_failure(exc: Exception) -> str:
     """Plain words for the member, with the technical name for the presenter."""
     kind = type(exc).__name__
-    if "timeout" in kind.lower() or "timed out" in str(exc).lower():
-        why = "The AI service did not answer in time."
-    elif "connection" in kind.lower():
-        why = "I could not reach the AI service."
-    else:
-        why = "Something went wrong on my side."
     return (
-        f"{why} I stopped and reconnected, so I have forgotten the earlier part of this chat: please send your "
+        f"{failure_reason(exc)} I stopped and reconnected, so I have forgotten the earlier part of this chat: please send your "
         "request again. Nothing moves without your confirmation and your bank's authorisation, so it is safe to retry. "
         f"(Technical detail: {kind})"
     )
@@ -358,7 +357,14 @@ def _my_pension(ctx) -> None:
     """The left side: the member's pension (pot, allowance, beneficiaries, accounts), their requests, and the quick-start
     buttons.
     """
-    ov = ctx.overview()
+    try:
+        ov = ctx.overview()
+    except Exception:  # a service stopped between the health check and now
+        log.exception("Could not load the member's overview")
+        ov = {"error": "UNAVAILABLE"}
+    if "error" in ov:
+        st.warning("I could not load your pension details just now. Please refresh the page in a moment.")
+        return
     used = ov["gross_contributions_this_tax_year"]
     st.subheader("My pension")
     with st.container(border=True):

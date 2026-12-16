@@ -4,6 +4,23 @@ from __future__ import annotations
 
 import streamlit as st
 
+
+def failure_reason(exc: Exception) -> str:
+    """Plain words for why a call to the AI service failed. The technical name is added by the caller, so a person can
+    read the message and a presenter can still see what happened."""
+    kind = type(exc).__name__
+    if "timeout" in kind.lower() or "timed out" in str(exc).lower():
+        return "The AI service did not answer in time."
+    if "connection" in kind.lower():
+        return "I could not reach the AI service."
+    return "Something went wrong on my side."
+
+
+def explain_failure(exc: Exception) -> str:
+    """The message shown on the Chat and RAG pages when a model call fails."""
+    return f"{failure_reason(exc)} Please try again. (Technical detail: {type(exc).__name__})"
+
+
 AVATARS = {"user": "🧑‍💻", "assistant": "✨"}
 
 

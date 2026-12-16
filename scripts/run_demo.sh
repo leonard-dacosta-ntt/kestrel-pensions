@@ -43,4 +43,5 @@ fi
 
 PORT="${STREAMLIT_PORT:-8501}"
 echo "• starting the app on http://localhost:${PORT}"
-poetry run streamlit run app.py --server.port "$PORT" --server.headless true
+# The app's output is shown here and also kept in .run/app.log, like the services' logs.
+poetry run streamlit run app.py --server.port "$PORT" --server.headless true 2>&1 | tee "$RUN/app.log"

@@ -502,16 +502,17 @@ poetry run python scripts/run_ui_scenario.py        # S1 through the real page, 
 
 ### Test coverage (all passing)
 
-- Rules, scoring and nominations: 20 unit tests. Pension service: 8. Payments service: 17. Verification tool: 1.
-- Total: 157 tests, all passing (the count includes the existing chunking, config and RAG-service tests).
+- Rules, scoring and nominations: 20 unit tests. Pension service: 12. Payments service: 17. Verification tool and agent card: 3. Case queue: 7.
+- Total: **199 tests** at the time of writing, all passing. Run `poetry run pytest` for the current count: this list can fall behind. It includes the existing chunking, config and RAG-service tests.
 - Guard hook: 35 tests (member override, every refusal path, confirm/edit/cancel, anything other than an explicit confirm
   cancels, audit and activity trail).
-- Local tools: 13, including unusable or unreachable verification replies never allowing a change.
+- Local tools: 17, including unusable or unreachable verification replies never allowing a change.
 - Scheme PDF and its agreement with the code constants: 5. Neutrality (no client or vendor names): 1.
 - Architecture boundaries (no cross-imports, internal routes not agent tools): 3.
 - Services over real HTTP/MCP: 4 (skipped automatically when services are down).
-- UI (headless, scripted assistant): 24, including clear conversation, no second resume, retrieved text, stopped service,
+- UI (headless, scripted assistant): 29, including clear conversation, no second resume, retrieved text, stopped service,
   colleague decisions, a queue shared between browser sessions, per-member conversations and refresh resuming.
+- Added later: error handling (21: malformed requests, logging, plain-language failures), the Case queue badge (8), and documentation freshness (4).
 - **Live runs:** S1 to S5 through the terminal harness, and S1 through the real page clicking every card.
 
 ### Where reality differs from the plan

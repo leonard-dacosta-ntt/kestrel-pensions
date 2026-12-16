@@ -92,6 +92,7 @@ ai_chat_2026_12/
     ├── test_scheme_pdf.py          The rules PDF agrees with the numbers in the code
     ├── test_import_boundary.py     No cross-imports; internal routes are not tools; the get_rag signature
     ├── test_neutrality.py          No real company or vendor names anywhere in the project
+    ├── test_error_handling.py      Malformed requests get a 400, failures are logged, and pages explain a failed model call
     ├── test_menu.py                What counts as unread, how the badge is drawn, and that the menu follows new cases
     ├── test_docs.py                The docs index, the paths named in docs, and this tree stay up to date
     ├── test_services_http.py       The running services over real MCP and HTTP (skipped if they are down)

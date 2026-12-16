@@ -6,6 +6,7 @@
 """
 
 import re
+from importlib.metadata import version
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,3 +59,12 @@ def test_the_project_structure_document_names_every_source_script_and_test_file(
         p.name for p in files if p.name != "__init__.py" and "__pycache__" not in p.parts and p.name not in structure
     )
     assert missing == [], f"add these files to docs/project-structure.md: {missing}"
+
+
+def test_the_versions_in_the_architecture_document_match_the_installed_packages():
+    text = (DOCS / "architecture.md").read_text()
+    block = text.split("<!-- versions -->")[1].split("<!-- /versions -->")[0]
+    stated = dict(re.findall(r"\| `([\w\-]+)` \| ([\w\.]+) \|", block))
+    assert stated, "the versions table is missing"
+    wrong = {name: (said, version(name)) for name, said in stated.items() if version(name) != said}
+    assert wrong == {}, f"update the table in docs/architecture.md (stated, installed): {wrong}"

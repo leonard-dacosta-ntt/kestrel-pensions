@@ -293,6 +293,56 @@ Each tool server has two layers: `server.py` (MCP and HTTP) and `service.py` (th
 Widgets and `st.session_state` only. `pension_page`, `colleague_page`, `cards`, `chat_page`, `rag_page`, plus
 `pension_state` (shared state), `menu` (the live badge), `components` and `theme`.
 
+## Technology by component
+
+What each program and each part of the assistant is actually built with. "Model" means it makes calls to the language
+model.
+
+| Component | Role | Built with | Web server and protocol | Model? | Key libraries |
+|---|---|---|---|---|---|
+| **Streamlit app** :8501 | Interface, and host of the assistant | Streamlit | Starlette served by Uvicorn (the default `streamlit run` server in 1.68), WebSocket to the browser | Yes (the assistant) | `streamlit`, `openai`, `weaviate-client`, `pypdf` |
+| **Pension assistant** (inside the app) | **Agent** | Strands `Agent` with `OpenAIResponsesModel` (`pension/models.py`) | None. A function call from the page | **Yes** | `strands-agents`, `mcp` (client), `a2a-sdk` (client) |
+| **Local tools** (6, inside the app) | Neither: plain functions | Python functions decorated with `@tool` (`pension/tools.py`) | None. No server, no network of their own | No | `strands-agents`, `weaviate-client` (via `RagService`) |
+| **Guard** (inside the app) | Neither: a hook | A Strands hook on `BeforeToolCallEvent` and `AfterToolCallEvent` (`pension/approval.py`) | None | No | `strands-agents` |
+| **Pension service** :8001 | **MCP server** | `mcp.server.mcpserver.MCPServer` (`services/pension_mcp/`) | Starlette served by Uvicorn, MCP over **streamable HTTP** at `/mcp`, plus plain routes | **No** | `mcp`, `starlette`, `uvicorn` |
+| **Payments service** :8002 | **MCP server** (and the bank simulation) | The same | The same, plus the bank routes | **No** | the same |
+| **Verification agent** :8003 | **Agent**, served over A2A | Strands `Agent` with the same `OpenAIResponsesModel`, served by Strands `A2AServer` (`services/verification_a2a/`) | Starlette served by Uvicorn (`serve()` defaults to Starlette), A2A with the agent card at `/.well-known/agent-card.json` | **Yes**, but only to call its one scoring tool | `strands-agents`, `a2a-sdk` |
+| **Scoring tool** (inside the verification agent) | Neither: a function | `@tool` calling `pension/rules.py` | None | No | none |
+| **Vector database** | Data store | Weaviate, **embedded** in the app process (files in `.weaviate_data/`) | gRPC and HTTP on local ports, or an already-running instance | No | `weaviate-client` |
+| **Embeddings and chat** | Language model service | Azure OpenAI through the `openai` client (`/openai/v1/`) | HTTPS | It is the model | `openai` |
+
+Things worth knowing:
+
+- **Two agents, two tool servers.** Only the assistant and the verification agent contain a model. The MCP servers are
+  ordinary services that happen to speak MCP.
+- **Starlette, not FastAPI.** Nothing in the project uses FastAPI. It is installed only because the `strands-agents[a2a]`
+  extra brings it in, and Strands offers it as an option (`serve(app_type="fastapi")`), which we do not use. Our own
+  code uses only `starlette.requests.Request` and `starlette.responses.JSONResponse` in the plain web routes.
+- **Same model, three ways.** The agents use Strands' `OpenAIResponsesModel`. The plain Chat page and Classic RAG call
+  the `openai` client's Responses API directly. Embeddings call `embeddings.create`.
+- **Web routes that are not tools** (`/bank/...`, `/internal/...`, `/health`) are added with `custom_route`. They share the server
+  with the MCP tools but are invisible to the assistant.
+- **Why `@tool` and MCP look the same to the model.** Both give a name, a description and parameters. The difference is
+  where the code runs: in the app process, or in another program found over the network.
+
+Tested versions (a test compares this table with the installed packages, so it cannot go stale):
+
+<!-- versions -->
+| Package | Version |
+|---|---|
+| `streamlit` | 1.68.0 |
+| `openai` | 2.54.0 |
+| `strands-agents` | 1.69.0 |
+| `mcp` | 2.3.0 |
+| `a2a-sdk` | 0.3.26 |
+| `starlette` | 1.10.0 |
+| `uvicorn` | 0.57.0 |
+| `weaviate-client` | 4.25.1 |
+| `pypdf` | 7.4.0 |
+| `fpdf2` | 2.9.0 |
+| `ddgs` | 9.16.1 |
+<!-- /versions -->
+
 ## How requests flow
 
 The sequences below are the most direct way to see how the pieces cooperate. Read the first one end to end.
@@ -605,6 +655,32 @@ Streamlit **re-runs the page function on every interaction**. This drives severa
 - **Live updates use a timed fragment.** Streamlit cannot push to a browser, so the menu badge polls cheaply.
 - **Navigation is drawn by us.** `app.py` hides Streamlit's own menu and `ui/menu.py` draws the same links, so a link can carry a badge.
 
+## Error handling
+
+The rule: **fail closed for anything that moves money or changes a record, fail soft for anything the person only reads,
+and never swallow an error without logging it.**
+
+| Where | What can fail | What happens |
+|---|---|---|
+| A model call during a conversation (`ui/pension_page.py`, `_run`) | Timeout, dropped connection, any error | Logged. The member gets a plain-language message, the assistant is rebuilt, and a payment already waiting at the bank stays valid |
+| A model call on the Chat and RAG pages | The same | Logged. A plain-language message with the technical name, and the RAG agent is rebuilt next time (`ui/components.py`, `explain_failure`) |
+| Uploading a PDF (`ui/rag_page.py`) | The embedding service or the vector database | Logged. "Could not index ..." and the page stays usable |
+| `assess_risk` (`pension/tools.py`) | The verification agent is unreachable or its reply is unusable | **Fails closed.** The stored verification is cleared and the model is told not to proceed, so the guard refuses the change |
+| Creating a payment (`services/payments_mcp/service.py`) | The allowance lookup fails | **Fails closed.** No payment is created. Logged with the cause |
+| A completed payment's notification to the pension service | The pension service is down | The payment stays "not notified", the failure is logged, and the next status read retries, so a credit is never lost |
+| Web routes (`services/*/server.py`) | A body that is not a JSON object, or a missing or wrong-typed field | A clear **400** with a reason, never a 500 |
+| The guard (`pension/approval.py`) | A bad amount, an unknown account, an invalid nomination | Cancels the tool call with an instruction for the model. It does not raise |
+| The Reset button | A service is down | An error says which service failed. The page does not pretend the data was restored |
+| The member overview (`ui/pension_page.py`) | A service stops between the health check and the call | A warning replaces the panel instead of a traceback |
+| Start-up | Missing settings, a service that is not running | The page stops with a message that says what to do |
+
+What is deliberately **not** done: no automatic retry of a *model* call beyond the client's own (3 retries, set in `config.py`),
+because retrying an action the model chose could repeat a side effect. The guard's confirmation and the payment's
+`request_key` are what make a manual retry safe.
+
+Where the logs go: the app writes to `.run/app.log`, and each service writes to its own file in `.run/` (started with
+`scripts/run_demo.sh`). Tests: `tests/test_error_handling.py`.
+
 ## Cross-cutting concerns
 
 | Concern | Where / how |
@@ -612,8 +688,8 @@ Streamlit **re-runs the page function on every interaction**. This drives severa
 | Configuration | `config.py` only. `.env` for local use. Add a field to `Settings` to add a setting. Timeouts and retries for model calls are set there. |
 | Prompts | The RAG page's prompts in `rag/prompts.py`; the assistant's in `pension/agent.py`; the verification agent's in `services/verification_a2a/server.py`. |
 | Business rules | `pension/rules.py` only. The rules PDF is tested against it (`tests/test_scheme_pdf.py`) so the two cannot drift apart. |
-| Error handling | The page catches model failures, logs them, says in plain language what happened, and rebuilds the assistant. Tool errors are returned to the model as text so it can explain them. Missing configuration stops the app at start-up with an actionable message. |
-| Logging | Python `logging` for failures (the app log is `.run/app.log`, each service has its own file in `.run/`). There is an audit log and an activity trail for what the assistant did. There are **no** traces or metrics yet. |
+| Error handling | See [Error handling](#error-handling) above. |
+| Logging | Python `logging` for failures in the app and in every service (the app log is `.run/app.log`, each service has its own file in `.run/`). There is an audit log and an activity trail for what the assistant did. There are **no** traces or metrics yet. |
 | Security | The guard enforces identity and confirmation; services validate again; the bank and colleague routes are not tools. Real authentication does not exist (see limitations). |
 | Testing | `tests/` holds unit tests with fakes, headless page tests, tests of the running services, and tests of the documentation itself. `scripts/` holds live scenarios against the real model. See [operations.md](operations.md). |
 | Documentation | `tests/test_docs.py` fails if a document is not in the index, a path in a document does not exist, or a file is missing from the structure map. |

@@ -4,6 +4,8 @@ This module only handles Streamlit concerns (widgets and session state). All the
 real work lives in `ai_chat_2026_12.rag`.
 """
 
+import logging
+
 import streamlit as st
 
 from ai_chat_2026_12.bootstrap import get_rag
@@ -13,10 +15,12 @@ from ai_chat_2026_12.rag import classic
 from ai_chat_2026_12.rag.agent import build_agent
 from ai_chat_2026_12.rag.service import RagService
 from ai_chat_2026_12.ui import theme
-from ai_chat_2026_12.ui.components import clear_button, render_history, render_message
+from ai_chat_2026_12.ui.components import clear_button, explain_failure, render_history, render_message
 
 # session_state keys (Streamlit reruns the script on every interaction, so anything
 # that must survive lives in session_state)
+log = logging.getLogger("rag.ui")
+
 INDEXED_FILE = "rag_indexed_file"
 MESSAGES = "rag_messages"
 AGENT = "rag_agent"
@@ -73,8 +77,13 @@ def _upload(rag: RagService) -> None:
     # Index only when a NEW file arrives, so we don't re-embed on every rerun.
     if not uploaded or uploaded.name == st.session_state[INDEXED_FILE]:
         return
-    with st.spinner("Parsing, chunking and indexing…"):
-        count = rag.index_pdf(uploaded.getvalue())
+    try:
+        with st.spinner("Parsing, chunking and indexing…"):
+            count = rag.index_pdf(uploaded.getvalue())
+    except Exception as exc:  # the embedding service or the vector database failed
+        log.exception("Indexing %s failed", uploaded.name)
+        st.error(f"Could not index {uploaded.name}. {explain_failure(exc)}")
+        return
     if count:
         st.session_state[INDEXED_FILE] = uploaded.name
         _reset_conversation()  # the old conversation was about another PDF
@@ -122,15 +131,22 @@ def _chat(rag: RagService, mode: str) -> None:
     settings = get_settings()
 
     with st.chat_message("assistant"):
-        with st.spinner("Thinking…"):
-            if mode == MODES[0]:
-                if AGENT not in st.session_state:
-                    st.session_state[AGENT] = build_agent(rag, settings)
-                answer = str(st.session_state[AGENT](question))
-            else:
-                answer = classic.answer(get_openai_client(), settings.chat_model, rag, question, messages[:-1])
-        chunks = rag.search_text(question)
-        st.markdown(answer)
-        with st.expander("Retrieved chunks for this question"):
-            st.text(chunks)
+        try:
+            with st.spinner("Thinking…"):
+                if mode == MODES[0]:
+                    if AGENT not in st.session_state:
+                        st.session_state[AGENT] = build_agent(rag, settings)
+                    answer = str(st.session_state[AGENT](question))
+                else:
+                    answer = classic.answer(get_openai_client(), settings.chat_model, rag, question, messages[:-1])
+                chunks = rag.search_text(question)
+        except Exception as exc:  # a timeout, an unreachable service, or a vector database error
+            log.exception("The RAG question failed")
+            st.session_state.pop(AGENT, None)  # the agent may be half way through a step: start it afresh next time
+            answer, chunks = explain_failure(exc), ""
+            st.error(answer)
+        else:
+            st.markdown(answer)
+            with st.expander("Retrieved chunks for this question"):
+                st.text(chunks)
     messages.append({"role": "assistant", "content": answer, "chunks": chunks})

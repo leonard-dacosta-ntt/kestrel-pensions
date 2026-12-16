@@ -537,3 +537,21 @@ def test_a_pending_confirmation_never_appears_as_text_in_the_chat():
         "before_tool_call" not in everything and "'reason'" not in everything and "interrupt" not in everything.lower()
     )
     assert "Confirm your payment" in headings(at), "the member still sees the card"
+
+
+def test_a_failed_reset_says_so_and_does_not_pretend_it_worked():
+    script = """
+import httpx
+from types import SimpleNamespace
+from ai_chat_2026_12.ui import pension_page
+
+def down(*args, **kwargs):
+    raise httpx.ConnectError("refused")
+
+pension_page.httpx = SimpleNamespace(get=httpx.get, post=down, HTTPError=httpx.HTTPError)
+pension_page.render()
+"""
+    at = AppTest.from_string(script, default_timeout=60).run()
+    next(b for b in at.sidebar.button if "Reset" in b.label).click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Could not reset" in e.value for e in at.sidebar.error), [e.value for e in at.sidebar.error]

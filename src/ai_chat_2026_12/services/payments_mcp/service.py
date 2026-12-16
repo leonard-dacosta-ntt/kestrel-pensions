@@ -7,6 +7,7 @@ payment-provider webhook); on failure nothing is recorded. All data is fictional
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -14,6 +15,8 @@ from typing import Any
 
 from ai_chat_2026_12.pension import rules
 from ai_chat_2026_12.pension.mock_data import fresh_members
+
+log = logging.getLogger("payments")
 
 AWAITING = "awaiting_authorisation"
 COMPLETED = "completed"
@@ -86,6 +89,9 @@ class PaymentService:
                 try:
                     gross_ytd = self._allowance_lookup(member_id)
                 except Exception:
+                    log.warning(
+                        "Could not read the annual allowance for %s; no payment created", member_id, exc_info=True
+                    )
                     return {
                         "error": "ALLOWANCE_UNAVAILABLE",
                         "message": "Could not check the annual allowance; no payment was created.",
@@ -205,6 +211,11 @@ class PaymentService:
             )
             payment["notified"] = True
         except Exception:
+            log.warning(
+                "Could not tell the pension service that %s completed; will retry on the next status read",
+                payment["payment_id"],
+                exc_info=True,
+            )
             payment["notified"] = False  # retried on the next status read
 
     @staticmethod

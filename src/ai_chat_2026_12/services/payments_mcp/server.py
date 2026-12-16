@@ -5,6 +5,7 @@ Run:  python -m ai_chat_2026_12.services.payments_mcp.server
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
@@ -34,6 +35,20 @@ def _notify(payload: dict[str, Any]) -> None:
     payment provider would send.
     """
     httpx.post(f"{PENSION_URL}/internal/contribution-completed", json=payload, timeout=5).raise_for_status()
+
+
+async def _json_object(request: Request) -> dict[str, Any] | None:
+    """The request body as a JSON object, or None when it is not one (so the route can answer 400, not crash)."""
+    try:
+        body = await request.json()
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def _bad_request(message: str) -> JSONResponse:
+    """A clear 400 for a malformed request. The caller gets a reason it can log."""
+    return JSONResponse({"error": "BAD_REQUEST", "message": message}, status_code=400)
 
 
 def build_server(service: PaymentService | None = None) -> MCPServer:
@@ -81,7 +96,9 @@ def build_server(service: PaymentService | None = None) -> MCPServer:
         """Route, NOT a tool: the member's decision at the mock bank (authorise, decline or abandon). The only way a
         payment can complete or fail.
         """
-        body = await request.json()
+        body = await _json_object(request)
+        if body is None:
+            return _bad_request('The body must be a JSON object such as {"decision": "authorise"}.')
         return JSONResponse(service.bank_decision(request.path_params["bank_session"], str(body.get("decision", ""))))
 
     @server.custom_route("/internal/reset", methods=["POST"])
@@ -99,4 +116,5 @@ def build_server(service: PaymentService | None = None) -> MCPServer:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     build_server().run(transport="streamable-http", host=HOST, port=PORT)

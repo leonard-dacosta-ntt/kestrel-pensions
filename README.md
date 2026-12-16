@@ -19,7 +19,7 @@ New to the code? Start with **[docs/study-guide.md](docs/study-guide.md)**: it g
 
 ```bash
 poetry install
-poetry run pip install "strands-agents[openai,a2a]" ddgs fpdf2   # Poetry's resolver hangs on Strands, so pip adds these
+poetry run pip install -r requirements-agents.txt                # Poetry's resolver hangs on Strands, so pip installs these (pinned)
 cp .env.example .env                                              # then fill in your Azure OpenAI details
 scripts/run_demo.sh                                               # starts 3 services and the app (add --reset for clean data)
 ```

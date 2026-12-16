@@ -1,12 +1,16 @@
 """Chat page: a plain chatbot."""
 
+import logging
+
 import streamlit as st
 
 from ai_chat_2026_12.chat.service import stream_reply
 from ai_chat_2026_12.config import get_settings
 from ai_chat_2026_12.ui import theme
-from ai_chat_2026_12.ui.components import AVATARS, clear_button, render_history
+from ai_chat_2026_12.ui.components import AVATARS, clear_button, explain_failure, render_history
 from ai_chat_2026_12.ui.theme import hero
+
+log = logging.getLogger("chat.ui")
 
 MESSAGES = "chat_messages"
 
@@ -52,8 +56,9 @@ def render() -> None:
                     stream = stream_reply(messages)
                     first = next(stream, "")  # wait for the first token under the spinner
                 reply = st.write_stream(_prepend(first, stream))
-            except Exception as e:
-                reply = f"Request failed: {e}"
+            except Exception as exc:
+                log.exception("The chat model call failed")
+                reply = explain_failure(exc)
                 st.error(reply)
         messages.append({"role": "assistant", "content": reply})
         st.rerun()

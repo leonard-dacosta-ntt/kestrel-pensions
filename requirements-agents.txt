@@ -8,6 +8,6 @@
 #
 # Versions are pinned to the ones the demo was tested with.
 
-strands-agents[openai,a2a]==1.69.0   # the agent framework; the extras bring the OpenAI model and the A2A server and client
+strands-agents[openai,a2a]==1.69.0   # the agent framework; the extras add the OpenAI model and the A2A server and client (the a2a extra also installs FastAPI, which this project does not use)
 ddgs==9.16.1                         # web search for the Agentic RAG page
 fpdf2==2.9.0                         # generates the fictional rules PDF (scripts/make_scheme_pdf.py)

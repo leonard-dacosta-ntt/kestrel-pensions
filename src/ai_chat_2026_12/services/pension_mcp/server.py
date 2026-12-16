@@ -5,6 +5,7 @@ Run:  python -m ai_chat_2026_12.services.pension_mcp.server
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
@@ -18,6 +19,20 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("PENSION_MCP_PORT", "8001"))
 
 MEMBER_ID_HELP = "The member's ID. Always pass 'ME': the application fills in the signed-in member's real ID."
+
+
+async def _json_object(request: Request) -> dict[str, Any] | None:
+    """The request body as a JSON object, or None when it is not one (so the route can answer 400, not crash)."""
+    try:
+        body = await request.json()
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def _bad_request(message: str) -> JSONResponse:
+    """A clear 400 for a malformed request. The caller gets a reason it can log."""
+    return JSONResponse({"error": "BAD_REQUEST", "message": message}, status_code=400)
 
 
 def build_server(service: PensionService | None = None) -> MCPServer:
@@ -68,14 +83,19 @@ def build_server(service: PensionService | None = None) -> MCPServer:
     @server.custom_route("/internal/contribution-completed", methods=["POST"])
     async def contribution_completed(request: Request) -> JSONResponse:
         """Route, NOT a tool: the payments service reports a completed payment and the pot is credited (once)."""
-        body = await request.json()
-        result = service.contribution_completed(
-            payment_id=str(body["payment_id"]),
-            member_id=str(body["member_id"]),
-            net=float(body["net"]),
-            relief=float(body["relief"]),
-            gross=float(body["gross"]),
-        )
+        body = await _json_object(request)
+        if body is None:
+            return _bad_request("The body must be a JSON object.")
+        try:
+            result = service.contribution_completed(
+                payment_id=str(body["payment_id"]),
+                member_id=str(body["member_id"]),
+                net=float(body["net"]),
+                relief=float(body["relief"]),
+                gross=float(body["gross"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            return _bad_request(f"Missing or invalid field: {exc!r}")
         return JSONResponse(result)
 
     @server.custom_route("/internal/allowance/{member_id}", methods=["GET"])
@@ -93,15 +113,20 @@ def build_server(service: PensionService | None = None) -> MCPServer:
         """Route, NOT a tool: apply a nomination change a COLLEAGUE has approved (the only way a beneficiary under 18
         can be added). Refused if the member's nominations changed since the request.
         """
-        body = await request.json()
-        return JSONResponse(
-            service.apply_reviewed_nominations(
-                member_id=str(body["member_id"]),
-                nominations=list(body["nominations"]),
-                expected_before=list(body["expected_before"]),
-                reviewer=str(body.get("reviewer", "")),
+        body = await _json_object(request)
+        if body is None:
+            return _bad_request("The body must be a JSON object.")
+        try:
+            return JSONResponse(
+                service.apply_reviewed_nominations(
+                    member_id=str(body["member_id"]),
+                    nominations=list(body["nominations"]),
+                    expected_before=list(body["expected_before"]),
+                    reviewer=str(body.get("reviewer", "")),
+                )
             )
-        )
+        except (KeyError, TypeError, ValueError) as exc:
+            return _bad_request(f"Missing or invalid field: {exc!r}")
 
     @server.custom_route("/internal/reset", methods=["POST"])
     async def reset(request: Request) -> JSONResponse:
@@ -118,4 +143,5 @@ def build_server(service: PensionService | None = None) -> MCPServer:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     build_server().run(transport="streamable-http", host=HOST, port=PORT)
