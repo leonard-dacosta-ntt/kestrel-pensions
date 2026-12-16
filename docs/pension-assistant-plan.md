@@ -7,7 +7,7 @@ document says **how and in what order** it will be built.
 It replaces [hackathon-support-desk-plan.md](hackathon-support-desk-plan.md) as the primary plan (the refund desk stays
 as a fallback). The architecture is the same pattern with a different domain.
 
-All names, data and amounts are fictional ("Lumina Pensions"). No real company, vendor or customer is named anywhere.
+All names, data and amounts are fictional ("Kestrel Pensions"). No real company, vendor or customer is named anywhere.
 
 ## Contents
 
@@ -276,7 +276,7 @@ and a short prompt that returns the structured result unchanged. Called by the a
 
 ### 4.7 Scheme-rules RAG
 
-A 2 to 3 page PDF generated for the demo (fictional "Lumina Pensions" rules, BR-1 to BR-17 in plain language), indexed with
+A 2 to 3 page PDF generated for the demo (fictional "Kestrel Pensions" rules, BR-1 to BR-17 in plain language), indexed with
 the existing `RagService` into a dedicated collection. PDF-only: no web fallback.
 
 ### 4.8 Run script (`scripts/run_demo.sh`)

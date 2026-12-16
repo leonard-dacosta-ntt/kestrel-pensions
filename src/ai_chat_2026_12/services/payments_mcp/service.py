@@ -150,7 +150,7 @@ class PaymentService:
             self._expire_if_needed(payment)
             return {
                 "bank_session": bank_session,
-                "payee": "Lumina Pensions (personal pension)",
+                "payee": "Kestrel Pensions (personal pension)",
                 "amount": payment["amount"],
                 "source": payment["source"],
                 "status": payment["status"],

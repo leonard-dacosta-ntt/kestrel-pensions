@@ -1,4 +1,4 @@
-"""Fictional members for the demo ("Lumina Pensions"). All people, accounts and amounts are invented.
+"""Fictional members for the demo ("Kestrel Pensions"). All people, accounts and amounts are invented.
 
 Dates are RELATIVE ("days ago") so the demo behaves the same on any day.
 """

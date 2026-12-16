@@ -124,7 +124,7 @@ def bank_panel(pending: dict[str, Any], key: str) -> str | None:
         st.caption("🏦 SIMULATION: this stands in for your own bank's page.")
         st.subheader("Everyday Bank: approve this payment?")
         st.write(f"**Pay:** {gbp(pending['amount'])}")
-        st.write("**To:** Lumina Pensions (personal pension)")
+        st.write("**To:** Kestrel Pensions (personal pension)")
         st.write(f"**From:** {pending['source']}")
         a, b, c = st.columns(3)
         if a.button("Authorise", key=f"{key}-auth", type="primary"):
