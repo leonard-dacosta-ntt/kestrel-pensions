@@ -167,3 +167,15 @@ route get a 400 with a reason, never a 500.
 **Consequences.** Safe by default, and failures are diagnosable from the logs. Model calls are not automatically retried
 beyond the client's own retries, because repeating an action the model chose could repeat a side effect. See
 `architecture.md`, "Error handling".
+
+## ADR-18: The assistant's reply is streamed into the page, with plain-language steps
+
+**Decision.** The My pension page runs the assistant with Strands' `stream_async` and draws the words with
+`st.write_stream` as they arrive. While a tool runs, a status line says what the assistant is doing ("Checking the
+scheme rules…"), using a fixed label per tool and never the tool's name. `ui/streaming.py` bridges the async stream to
+Streamlit's synchronous script with a helper thread and a queue, and re-raises any failure in the page's own thread so
+the error handling of ADR-17 still applies.
+
+**Consequences.** The member sees progress within about two seconds instead of a spinner for the whole run. The streamed
+text is temporary: when the run ends the page re-draws from the stored chat, so a confirmation card still replaces any
+text and the raw confirmation data is never shown. The Chat and RAG pages already streamed and are unchanged.

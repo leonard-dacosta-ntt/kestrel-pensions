@@ -27,8 +27,9 @@ from ai_chat_2026_12.pension.agent import (
 from ai_chat_2026_12.pension.knowledge import ensure_indexed, get_scheme_rag
 from ai_chat_2026_12.pension.mock_data import fresh_members
 from ai_chat_2026_12.ui import cards, theme
-from ai_chat_2026_12.ui.components import failure_reason, render_history, render_message
+from ai_chat_2026_12.ui.components import AVATARS, failure_reason, render_history, render_message
 from ai_chat_2026_12.ui.pension_state import clear_logs, get_logs
+from ai_chat_2026_12.ui.streaming import stream_reply
 
 MEMBER = "pension_member"
 CTX = "pension_ctx"
@@ -289,8 +290,19 @@ def _run(agent_input: Any) -> None:
     ss = st.session_state
     messages: list[dict] = ss[MESSAGES]
     try:
-        with st.spinner("Working on it…"):
-            result = ss[AGENT](agent_input)
+        with st.chat_message("assistant", avatar=AVATARS["assistant"]):
+            step = st.status("Working on it…", expanded=False)
+            steps: list[str] = []
+
+            def on_step(label: str) -> None:
+                """Show the step the assistant has reached, once each."""
+                if label not in steps:
+                    steps.append(label)
+                    step.update(label=label)
+                    step.write(label)
+
+            result, _ = stream_reply(ss[AGENT], agent_input, on_step)
+            step.update(label="Done", state="complete")
     except Exception as exc:  # keep the page usable, say what happened, and make sure it can recover
         log.exception("The assistant failed while handling a request")
         _recover_assistant()

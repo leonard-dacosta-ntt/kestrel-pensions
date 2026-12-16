@@ -145,4 +145,17 @@ class FakeAgent:
         return FakeResult("end_turn", step[1])
 
 
+class FakeStreamingAgent(FakeAgent):
+    """Like FakeAgent, but streams its reply word by word the way Strands' `stream_async` does."""
+
+    async def stream_async(self, agent_input):
+        """Yield a tool step, the words, then the final result event."""
+        result = self(agent_input)
+        yield {"current_tool_use": {"name": "search_rules"}}
+        yield {"current_tool_use": {"name": "search_rules"}}
+        for word in str(result._text).split(" "):
+            yield {"data": word + " "}
+        yield {"result": result}
+
+
 BUILT: list[int] = []  # counts assistants built by a scripted page (the page script re-runs on every interaction)
