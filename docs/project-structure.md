@@ -68,6 +68,7 @@ ai_chat_2026_12/
 │       ├── components.py           Shared chat widgets
 │       ├── streaming.py            Streams the assistant's words and plain-language steps into the page as they happen
 │       ├── menu.py                 The sidebar menu, with a live badge of unread cases on "Case queue" (refreshes every 3s)
+│       ├── assets/kestrel.svg      The Kestrel Pensions logo (a hovering kestrel), shown in the sidebar and on My pension
 │       └── theme.py                Styling and page width
 │
 ├── scripts/                        Run, set up and check things from the command line

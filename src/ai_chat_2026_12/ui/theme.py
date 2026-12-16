@@ -1,6 +1,10 @@
 """Look and feel, applied once for every page."""
 
+from pathlib import Path
+
 import streamlit as st
+
+LOGO = Path(__file__).parent / "assets" / "kestrel.svg"  # the Kestrel Pensions logo (fictional)
 
 CSS = """
 <style>

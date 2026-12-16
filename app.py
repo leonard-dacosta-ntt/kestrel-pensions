@@ -6,10 +6,11 @@ from ai_chat_2026_12.config import ConfigError, get_settings
 from ai_chat_2026_12.ui import chat_page, colleague_page, pension_page, rag_page
 from ai_chat_2026_12.ui.menu import render_menu
 from ai_chat_2026_12.ui.pension_state import get_logs
-from ai_chat_2026_12.ui.theme import inject_theme
+from ai_chat_2026_12.ui.theme import LOGO, inject_theme
 
 st.set_page_config(page_title="AI Chat", page_icon="✨", layout="wide")
 inject_theme()
+st.logo(str(LOGO), size="large")
 
 try:
     get_settings()

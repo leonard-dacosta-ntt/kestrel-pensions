@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Kestrel Pensions logo: a kestrel hovering with wings spread">
+  <title>Kestrel Pensions</title>
+  <circle cx="60" cy="60" r="58" fill="#0F2A43"/>
+  <!-- tail fan -->
+  <path d="M60 70 L44 104 Q60 112 76 104 Z" fill="#C8782B"/>
+  <path d="M60 74 L52 102 M60 74 L60 106 M60 74 L68 102" stroke="#0F2A43" stroke-width="1.6" fill="none"/>
+  <!-- wings, swept up in a hover -->
+  <path d="M58 58 C44 56 26 44 10 24 C12 46 24 68 48 76 Z" fill="#E8EEF3"/>
+  <path d="M62 58 C76 56 94 44 110 24 C108 46 96 68 72 76 Z" fill="#E8EEF3"/>
+  <path d="M58 58 C44 58 30 50 18 38 C26 60 38 70 50 74 Z" fill="#B9C7D3"/>
+  <path d="M62 58 C76 58 90 50 102 38 C94 60 82 70 70 74 Z" fill="#B9C7D3"/>
+  <!-- body -->
+  <path d="M60 36 C69 36 72 46 70 58 C69 68 65 76 60 80 C55 76 51 68 50 58 C48 46 51 36 60 36 Z" fill="#C8782B"/>
+  <!-- head, dark face stripes and a hooked beak -->
+  <ellipse cx="60" cy="35" rx="9" ry="10" fill="#8FA3B5"/>
+  <path d="M51.5 38 Q53 46 56 49 Q54 44 54.5 38 Z M68.5 38 Q67 46 64 49 Q66 44 65.5 38 Z" fill="#0F2A43"/>
+  <path d="M56.5 39 Q60 38 63.5 39 Q63 46 60 51 Q57.5 49 58.5 45 Q56.5 43 56.5 39 Z" fill="#F2C14E"/>
+  <circle cx="55.5" cy="33.5" r="2.2" fill="#0F2A43"/>
+  <circle cx="64.5" cy="33.5" r="2.2" fill="#0F2A43"/>
+  <circle cx="56.1" cy="32.9" r="0.7" fill="#fff"/>
+  <circle cx="65.1" cy="32.9" r="0.7" fill="#fff"/>
+</svg>

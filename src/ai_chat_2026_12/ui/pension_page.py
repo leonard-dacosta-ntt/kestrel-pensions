@@ -544,7 +544,9 @@ def render() -> None:
     kept in the shared store or in session state, never in local variables.
     """
     theme.page_width("wide")
-    st.title("🏦 Kestrel Pensions")
+    logo, title = st.columns([1, 14], vertical_alignment="center")
+    logo.image(str(theme.LOGO), width=56)
+    title.title("Kestrel Pensions")
     st.caption("Fictional pension provider · demonstration only")
     member_id = _sidebar()
     try:
