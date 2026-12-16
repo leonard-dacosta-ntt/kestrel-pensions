@@ -127,11 +127,13 @@ def stream_reply(
     agent_input: Any,
     on_step: Callable[[str], None] | None = None,
     on_call: Callable[[dict[str, Any]], None] | None = None,
+    on_thought: Callable[[str], None] | None = None,
 ) -> tuple[Any, list[dict[str, Any]]]:
     """Run the agent and draw its words as they arrive. Returns (final result, the tool calls made).
 
     `on_step` is told the plain label of each tool step as it starts; `on_call` is told each tool call (name, input,
-    later its result) as it starts and again when it finishes. Must be called inside the container where the words
+    later its result) as it starts and again when it finishes. `on_thought` is given each piece of the model's own
+    summary of its thinking. Must be called inside the container where the words
     should appear.
     """
     holder: dict[str, Any] = {}
@@ -142,7 +144,15 @@ def stream_reply(
             if "result" in event:
                 holder["result"] = event["result"]
                 continue
-            for update in tool_calls_in(event):
+            if isinstance(event.get("reasoningText"), str):
+                if on_thought:
+                    on_thought(event["reasoningText"])
+                continue
+            started = event.get("current_tool_use") or {}
+            updates = tool_calls_in(event)
+            if started.get("name") and started.get("toolUseId"):  # show the call the moment the model names it
+                updates.append({"id": started["toolUseId"], "name": started["name"], "input": ""})
+            for update in updates:
                 call = merge_call(calls, update)
                 if call and on_call:
                     on_call(call)

@@ -179,3 +179,7 @@ the error handling of ADR-17 still applies.
 **Consequences.** The member sees progress within about two seconds instead of a spinner for the whole run. The streamed
 text is temporary: when the run ends the page re-draws from the stored chat, so a confirmation card still replaces any
 text and the raw confirmation data is never shown. The Chat and RAG pages already streamed and are unchanged.
+
+The stream also shows the model's own short summary of its thinking (the model is asked for a reasoning summary only for
+the assistant) and each tool call the moment the model names it, then its input and result. The first words used to come
+only after several seconds of silent thinking and tool use; now something appears within about a second.

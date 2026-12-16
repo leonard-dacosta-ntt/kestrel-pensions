@@ -292,21 +292,30 @@ def _run(agent_input: Any) -> None:
     try:
         with st.chat_message("assistant", avatar=AVATARS["assistant"]):
             step = st.status("Working on it…", expanded=True)
-            shown: set[str] = set()
+            slots: dict[str, Any] = {}
+            thinking = {"text": "", "slot": None}
 
             def on_step(label: str) -> None:
                 """Show the step the assistant has reached."""
                 step.update(label=label)
 
-            def on_call(call: dict[str, Any]) -> None:
-                """Show each tool call as it starts, and its result when it comes back."""
-                if call["id"] not in shown:
-                    shown.add(call["id"])
-                    step.write(f"🔧 **{call['name']}** `{call.get('input', '')}`")
-                if "result" in call:
-                    step.write(f"↳ {call['result']}")
+            def on_thought(piece: str) -> None:
+                """Stream the model's own summary of its thinking."""
+                if thinking["slot"] is None:
+                    thinking["slot"] = step.empty()
+                thinking["text"] += piece
+                thinking["slot"].caption("💭 " + thinking["text"])
 
-            result, calls = stream_reply(ss[AGENT], agent_input, on_step, on_call)
+            def on_call(call: dict[str, Any]) -> None:
+                """Show each tool call the moment it is named, fill in its input, then its result."""
+                if call["id"] not in slots:
+                    slots[call["id"]] = step.empty()
+                line = f"🔧 **{call['name']}** `{call.get('input', '')}`"
+                if "result" in call:
+                    line += f"\n\n↳ {call['result']}"
+                slots[call["id"]].markdown(line)
+
+            result, calls = stream_reply(ss[AGENT], agent_input, on_step, on_call, on_thought)
             step.update(label="Done", state="complete", expanded=True)
     except Exception as exc:  # keep the page usable, say what happened, and make sure it can recover
         log.exception("The assistant failed while handling a request")

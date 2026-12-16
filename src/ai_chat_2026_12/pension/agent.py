@@ -101,7 +101,7 @@ def build_assistant(ctx: AssistantContext) -> Agent:
     mcp_tools = ctx.pension.list_tools_sync() + ctx.payments.list_tools_sync()
     return Agent(
         name="Pension assistant",
-        model=build_model(),
+        model=build_model(show_reasoning=True),
         tools=[*make_local_tools(ctx), *mcp_tools],
         hooks=[PensionGuard(ctx)],
         system_prompt=SYSTEM_PROMPT,

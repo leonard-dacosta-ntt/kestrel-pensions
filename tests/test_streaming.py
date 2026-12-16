@@ -84,3 +84,27 @@ def test_the_page_keeps_tool_calls_with_the_reply():
     assert not at.exception
     reply = [m for m in at.session_state["pension_messages"] if m["role"] == "assistant"][-1]
     assert reply["tools"][0]["name"] == "search_rules" and reply["tools"][0]["result"] == "Limit is 40,000"
+
+
+def test_reasoning_summary_is_requested_only_when_asked_for(monkeypatch):
+    from ai_chat_2026_12.pension.models import build_model
+
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "x")
+    assert "reasoning" not in str(build_model().get_config())
+    assert "summary" in str(build_model(show_reasoning=True).get_config())
+
+
+def test_thinking_pieces_and_early_tool_names_reach_the_page_callbacks():
+    from ai_chat_2026_12.ui.streaming import stream_reply
+
+    class Agent:
+        async def stream_async(self, agent_input):
+            yield {"reasoningText": "Checking "}
+            yield {"reasoningText": "the limit."}
+            yield {"current_tool_use": {"toolUseId": "a", "name": "search_rules", "input": ""}}
+            yield {"data": "Done"}
+            yield {"result": object()}
+
+    thoughts, seen = [], []
+    stream_reply(Agent(), "hi", on_call=lambda c: seen.append(c["name"]), on_thought=thoughts.append)
+    assert "".join(thoughts) == "Checking the limit." and seen == ["search_rules"]
