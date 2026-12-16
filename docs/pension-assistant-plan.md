@@ -271,7 +271,7 @@ service.
 
 ### 4.6 Verification agent (`services/verification_a2a/`)
 
-A small Strands agent exposed with `A2AServer`: a deterministic `score_change_risk` tool implementing requirements 4.3,
+A small Strands agent exposed with `A2AServer` and an **explicit agent card** (skill `assess_change_risk`, version `1.0.0`, tags and an example, defined in `build_skill()`): a deterministic `score_change_risk` tool implementing requirements 4.3,
 and a short prompt that returns the structured result unchanged. Called by the assistant through an A2A client.
 
 ### 4.7 Scheme-rules RAG

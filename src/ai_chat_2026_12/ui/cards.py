@@ -16,10 +16,12 @@ LEVEL_LABEL = {"low": "Low risk", "medium": "Medium risk", "high": "High risk"}
 
 
 def gbp(value: float) -> str:
+    """Format a number as pounds with two decimals, e.g. £1,234.50."""
     return f"£{value:,.2f}"
 
 
 def _verification_line(reason: dict[str, Any]) -> None:
+    """Show the risk level on a card; a medium level gets a visible warning listing its factors."""
     level = reason.get("verification_level", "low")
     factors = reason.get("verification_factors") or []
     if level == "medium":
@@ -86,6 +88,7 @@ def nomination_card(reason: dict[str, Any], key: str) -> dict[str, Any] | None:
     decision: dict[str, Any] | None = None
 
     def table(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Rows for st.table, with a placeholder row when nobody is nominated."""
         return [
             {
                 "Name": r["name"],

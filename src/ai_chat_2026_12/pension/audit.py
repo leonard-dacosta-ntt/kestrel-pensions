@@ -8,6 +8,7 @@ from typing import Any
 
 
 def _now() -> str:
+    """The current time in UTC as text, e.g. 2026-12-15T10:42:11Z."""
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -19,19 +20,23 @@ class AuditLog:
         self._events: list[dict[str, Any]] = []
 
     def add(self, member_id: str, action: str, note: str = "", **details: Any) -> None:
+        """Record one event: whose, what happened, and any details. Events are only ever appended, never changed."""
         with self._lock:
             self._events.append(
                 {"timestamp": _now(), "member_id": member_id, "action": action, "details": details, "note": note}
             )
 
     def events(self) -> list[dict[str, Any]]:
+        """A copy of all events, oldest first."""
         with self._lock:
             return list(self._events)
 
     def actions(self) -> list[str]:
+        """Just the action names, in order. Handy in tests."""
         return [e["action"] for e in self.events()]
 
     def clear(self) -> None:
+        """Remove all events (used by Reset demo data)."""
         with self._lock:
             self._events.clear()
 
@@ -46,6 +51,9 @@ class ActivityLog:
     def add(
         self, source: str, name: str, args: str = "", result: str = "", blocked: bool = False, detail: str = ""
     ) -> None:
+        """Record one step the assistant took: its source (RAG, MCP, A2A, local or HITL), a short form of the arguments
+        and result, whether it was blocked, and optionally the full text (such as the retrieved rules).
+        """
         with self._lock:
             self._items.append(
                 {
@@ -60,10 +68,12 @@ class ActivityLog:
             )
 
     def items(self) -> list[dict[str, Any]]:
+        """A copy of all steps, oldest first."""
         with self._lock:
             return list(self._items)
 
     def clear(self) -> None:
+        """Remove all steps (used by Reset demo data)."""
         with self._lock:
             self._items.clear()
 
@@ -117,14 +127,26 @@ class CaseQueue:
             return dict(case)
 
     def cases(self) -> list[dict[str, Any]]:
+        """A copy of every case."""
         with self._lock:
             return [dict(c) for c in self._cases]
 
     def get(self, case_id: str) -> dict[str, Any] | None:
+        """One case by its id, or None."""
         with self._lock:
             return next((dict(c) for c in self._cases if c["case_id"] == case_id), None)
 
+    def unread_count(self) -> int:
+        """How many cases are still unread: raised by the assistant and not yet acknowledged or decided by a colleague.
+
+        This is the number shown on the Case queue menu item. A case stops being unread the moment a colleague
+        acknowledges it (even though it then stays open until someone decides it).
+        """
+        with self._lock:
+            return sum(1 for c in self._cases if c["status"] == "open")
+
     def for_member(self, member_id: str) -> list[dict[str, Any]]:
+        """A member's cases, except any replaced by a newer request: what the member sees as 'Your requests'."""
         return [c for c in self.cases() if c["member_id"] == member_id and c["status"] != "superseded"]
 
     @staticmethod
@@ -158,5 +180,6 @@ class CaseQueue:
             return False
 
     def clear(self) -> None:
+        """Remove all cases (used by Reset demo data)."""
         with self._lock:
             self._cases.clear()

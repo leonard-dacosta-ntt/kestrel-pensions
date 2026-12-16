@@ -6,6 +6,10 @@ from openai import OpenAI
 
 
 class Embedder:
+    """Turns text into vectors with the embedding deployment. Texts are sent in batches because one request accepts a
+    limited number of inputs.
+    """
+
     def __init__(self, client: OpenAI, model: str, batch_size: int = 64) -> None:
         self._client = client
         self._model = model
@@ -24,4 +28,5 @@ class Embedder:
         return vectors
 
     def embed_one(self, text: str) -> list[float]:
+        """Embed a single text, such as a search query."""
         return self.embed([text])[0]

@@ -21,11 +21,13 @@ results: list[tuple[str, bool]] = []
 
 
 def check(label: str, ok: bool) -> None:
+    """Record and print one pass or fail check."""
     results.append((label, bool(ok)))
     print(f"   [{'PASS' if ok else 'FAIL'}] {label}")
 
 
 def names() -> dict[str, int]:
+    """The member's beneficiaries right now, as {name: share}."""
     r = httpx.get(f"{PENSION}/internal/nominations/M-001", timeout=5).json()
     return {n["name"]: n["share_percent"] for n in r["nominations"]}
 

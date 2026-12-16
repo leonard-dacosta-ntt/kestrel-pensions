@@ -12,6 +12,9 @@ from ai_chat_2026_12.config import get_settings
 
 @lru_cache
 def get_openai_client() -> OpenAI:
+    """The shared OpenAI-compatible client for Azure (chat and embeddings), created once with the timeouts
+    and retries from config.py.
+    """
     settings = get_settings()
     return OpenAI(api_key=settings.api_key, base_url=settings.openai_base_url, **settings.http_options())
 

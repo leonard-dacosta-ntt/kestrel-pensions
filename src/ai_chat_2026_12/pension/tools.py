@@ -28,6 +28,12 @@ def parse_verification(text: str) -> dict[str, Any]:
 
 
 def make_local_tools(ctx: AssistantContext) -> list:
+    """Build the assistant's six local tools.
+
+    They close over `ctx` (the signed-in member's session) so no globals are needed. The docstring of each tool is what
+    the model reads when deciding whether and how to call it, so they are written as instructions.
+    """
+
     @tool
     def search_rules(query: str) -> str:
         """Search the scheme rules document and return the most relevant passages with page numbers.

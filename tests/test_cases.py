@@ -1,7 +1,12 @@
+"""Tests for the colleague case queue: a newer case replaces an older one, acknowledging keeps a case open, a decision
+is final, and a member can never act on their own case.
+"""
+
 from ai_chat_2026_12.pension.audit import CaseQueue
 
 
 def make(queue=None, **kwargs):
+    """A queue with one case in it (or one more case in an existing queue)."""
     queue = queue or CaseQueue()
     args = {
         "case_type": "minor_beneficiary",

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Chunk:
+    """A piece of a document plus the page it came from: the unit that is embedded and stored."""
+
     text: str
     page: int
 

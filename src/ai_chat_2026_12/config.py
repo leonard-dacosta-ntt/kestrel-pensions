@@ -21,6 +21,10 @@ class ConfigError(RuntimeError):
 @dataclass(frozen=True)
 class Settings:
     # --- Azure OpenAI (required) ---
+    """All settings in one immutable object: the Azure OpenAI details, the RAG tuning numbers, the network timeouts
+    and the embedded vector database. Nothing else in the project reads environment variables.
+    """
+
     azure_endpoint: str
     api_key: str
     chat_model: str  # name of the chat DEPLOYMENT
@@ -60,6 +64,11 @@ class Settings:
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> Settings:
+        """Build settings from environment variables (tests pass a plain dict instead).
+
+        Raises ConfigError listing EVERY missing required variable at once, and normalises the endpoint so it works
+        whether or not it already ends in /openai/v1.
+        """
         required = {
             "AZURE_OPENAI_ENDPOINT": env.get("AZURE_OPENAI_ENDPOINT"),
             "AZURE_OPENAI_API_KEY": env.get("AZURE_OPENAI_API_KEY"),
@@ -80,5 +89,6 @@ class Settings:
 
 @lru_cache
 def get_settings() -> Settings:
+    """Load `.env` and return the one shared Settings object (cached, so the file is read only once)."""
     load_dotenv()
     return Settings.from_env()

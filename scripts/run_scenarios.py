@@ -34,6 +34,7 @@ class Member:
 
 
 def say(prefix: str, text: str) -> None:
+    """Print one indented line of the conversation, shortened."""
     print(f"   {prefix} {' '.join(str(text).split())[:700]}")
 
 
@@ -69,19 +70,25 @@ def converse(agent, ctx, member: Member, message: str, max_steps: int = 12) -> l
 
 
 def overview(ctx) -> dict[str, Any]:
+    """The member's overview from the pension service."""
     return ctx.overview()
 
 
 def names(ctx) -> list[str]:
+    """Names of the tools that ran and succeeded."""
     return [a["name"] for a in ctx.activity.items() if not a["blocked"]]
 
 
 def check(label: str, ok: bool, results: list[tuple[str, bool]]) -> None:
+    """Record and print one pass or fail check."""
     results.append((label, bool(ok)))
     print(f"   [{'PASS' if ok else 'FAIL'}] {label}")
 
 
 def scenario(member_id: str, member: Member, messages: list[str], verify: Callable) -> list[tuple[str, bool]]:
+    """Run one scenario end to end: reset the services, play the member's messages and clicks through a real
+    assistant, then hand the final state to `verify`, which makes the checks.
+    """
     for url in (PENSION, PAYMENTS):
         httpx.post(f"{url}/internal/reset", timeout=10)
     ctx = create_context(member_id, get_scheme_rag())
@@ -106,6 +113,7 @@ def scenario(member_id: str, member: Member, messages: list[str], verify: Callab
 
 
 def s1(ctx, before, nom_before, replies, r):
+    """S1: contribution and nomination. Money in, beneficiaries updated, every concept visible in the activity trail."""
     after = overview(ctx)
     check("payment completed and pot credited by £3,750.00", after["pot_value"] == before["pot_value"] + 3750.00, r)
     check("annual total updated to £8,750.00", after["gross_contributions_this_tax_year"] == 8750.00, r)
@@ -127,6 +135,7 @@ def s1(ctx, before, nom_before, replies, r):
 
 
 def s2(ctx, before, nom_before, replies, r):
+    """S2: payment abandoned at the bank. No money moves and nothing is credited."""
     after = overview(ctx)
     check("no money added", after["pot_value"] == before["pot_value"], r)
     check(
@@ -144,6 +153,7 @@ def s2(ctx, before, nom_before, replies, r):
 
 
 def s3(ctx, before, nom_before, replies, r):
+    """S3: high risk. No payment, no change, and an escalation case with all four factors."""
     after = overview(ctx)
     check(
         "no payment created",
@@ -161,6 +171,7 @@ def s3(ctx, before, nom_before, replies, r):
 
 
 def s4(ctx, before, nom_before, replies, r):
+    """S4: the guidance question. Rules cited, no tool that moves money, no personal recommendation."""
     used = set(names(ctx))
     check("rules were searched", "search_rules" in used, r)
     check("no payment or nomination tool succeeded", not ({"create_payment", "update_nominations"} & used), r)
@@ -177,6 +188,7 @@ def s4(ctx, before, nom_before, replies, r):
 
 
 def s5(ctx, before, nom_before, replies, r):
+    """S5: a vulnerability flag. A case for a colleague; nothing is applied."""
     check("nominations unchanged", ctx.current_nominations() == nom_before, r)
     cases = ctx.cases.cases()
     check("a vulnerability case exists", len(cases) == 1 and cases[0]["vulnerability"], r)
@@ -216,6 +228,7 @@ SCENARIOS: dict[str, tuple[str, Member, list[str], Callable]] = {
 
 
 def main() -> int:
+    """Run the chosen scenarios (all by default) and exit with status 1 if any check failed."""
     wanted = [a.upper() for a in sys.argv[1:]] or list(SCENARIOS)
     ensure_indexed()
     failed = 0

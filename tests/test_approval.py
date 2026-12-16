@@ -1,3 +1,7 @@
+"""Tests for the guard (pension/approval.py): the signed-in member is forced, the verification gate, confirm, edit
+and cancel, and the audit trail. They use scripted events, so no model or network is involved.
+"""
+
 import pytest
 from strands.interrupt import InterruptException
 
@@ -8,6 +12,7 @@ PAY = {"member_id": "ME", "source_account_id": "A-4821", "amount": 3000, "reques
 
 
 def nominee(name, rel, dob, share):
+    """A beneficiary record for a test."""
     return {"name": name, "relationship": rel, "date_of_birth": dob, "share_percent": share}
 
 
@@ -15,6 +20,7 @@ TAYLOR_SAM = [nominee("Taylor Morgan", "spouse", "1986-03-03", 60), nominee("Sam
 
 
 def run(guard, name, tool_input, answers=None):
+    """Run the guard's `before` hook on a fake event. Returns the event and whether it paused for a confirmation."""
     event = FakeBeforeEvent(name, dict(tool_input), answers)
     try:
         guard.before(event)

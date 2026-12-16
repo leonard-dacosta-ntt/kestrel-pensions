@@ -121,6 +121,7 @@ PAGES: list[list[tuple[str, str]]] = [
 
 
 def build() -> None:
+    """Write the three-page PDF: the headings and paragraphs in PAGES, one page each."""
     pdf = FPDF(format="A4")
     pdf.set_auto_page_break(auto=True, margin=15)
     for index, blocks in enumerate(PAGES):

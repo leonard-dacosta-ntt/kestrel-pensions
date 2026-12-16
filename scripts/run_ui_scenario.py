@@ -28,6 +28,7 @@ steps = []
 
 
 def heads():
+    """The sub-headings currently shown on the page."""
     return [s.value for s in at.subheader]
 
 

@@ -354,7 +354,7 @@ sequenceDiagram
     AG->>T: query_sales (with the user's permissions)
     T-->>AG: rows
     AG->>GW: call 2: (prompt + results)
-    GW->>MD: same model; prompt prefix cached
+    GW->>MD: same model, prompt prefix cached
     MD-->>GW: analysis text
     GW-->>AG: response
     AG-->>APP: answer + sources

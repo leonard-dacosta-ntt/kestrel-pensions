@@ -59,6 +59,9 @@ create_case with case_type 'adviser_request'.
 
 
 async def _default_verifier(text: str) -> str:
+    """Send text to the verification agent over A2A and return its reply. The `assess_risk` tool calls this;
+    tests replace it with a fake.
+    """
     return str(await A2AAgent(endpoint=VERIFICATION_URL, timeout=120).invoke_async(text))
 
 
@@ -86,6 +89,7 @@ def create_context(
 
 
 def close_context(ctx: AssistantContext) -> None:
+    """Close the two MCP connections that `create_context` opened. Call it whenever a conversation is discarded."""
     for client in (ctx.pension, ctx.payments):
         stop = getattr(client, "stop", None)
         if stop:

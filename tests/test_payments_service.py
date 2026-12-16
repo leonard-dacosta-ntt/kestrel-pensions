@@ -1,3 +1,7 @@
+"""Tests for the payments service logic: amount and account checks, the yearly limit, one payment per request, only
+the bank can finish a payment, a failed payment credits nothing, and expiry.
+"""
+
 import pytest
 
 from ai_chat_2026_12.pension.mock_data import fresh_members
@@ -5,20 +9,25 @@ from ai_chat_2026_12.services.payments_mcp.service import PaymentService
 
 
 class Clock:
+    """A fake clock, so expiry can be tested without waiting."""
+
     def __init__(self):
         self.now = 0.0
 
     def __call__(self):
+        """The fake current time."""
         return self.now
 
 
 @pytest.fixture
 def notified():
+    """A list that collects the 'payment completed' notifications."""
     return []
 
 
 @pytest.fixture
 def svc(notified):
+    """A payments service wired to the demo members and a fake pension service."""
     members = fresh_members()
     return PaymentService(
         members=members,
@@ -28,6 +37,7 @@ def svc(notified):
 
 
 def make(svc, amount=3000, member="M-001", acct="A-4821", key="k1"):
+    """Create a payment with sensible defaults (override only what a test cares about)."""
     return svc.create_payment(member, acct, amount, key)
 
 
@@ -62,6 +72,7 @@ def test_annual_limit_is_enforced_with_the_maximum(svc):
 
 def test_allowance_lookup_failure_creates_no_payment():
     def boom(_):
+        """An allowance lookup that always fails."""
         raise RuntimeError("down")
 
     svc = PaymentService(allowance_lookup=boom)
@@ -111,6 +122,7 @@ def test_failed_notification_is_retried_on_status_read(notified):
     calls = {"n": 0}
 
     def flaky(payload):
+        """A notification that fails the first time and works after."""
         calls["n"] += 1
         if calls["n"] == 1:
             raise RuntimeError("pension service down")

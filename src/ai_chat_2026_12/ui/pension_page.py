@@ -119,6 +119,7 @@ DEMO_PROMPTS = {
 
 # ------------------------------------------------------------------------------------------------ setup
 def _services_status() -> dict[str, bool]:
+    """Ask each service whether it is up (the green and red dots in the sidebar)."""
     status = {}
     for label, url in SERVICES.items():
         try:
@@ -129,6 +130,7 @@ def _services_status() -> dict[str, bool]:
 
 
 def _members() -> dict[str, str]:
+    """The demo members as {id: name}, for the Sign in as selector."""
     return {mid: m["name"] for mid, m in fresh_members().items()}
 
 
@@ -152,6 +154,7 @@ def _stash_active() -> None:
 
 
 def _clear_active_keys() -> None:
+    """Forget this browser tab's copy of the active conversation. The conversation itself stays in the shared store."""
     for key in (*SESSION_KEYS, QUEUED):
         st.session_state.pop(key, None)
 
@@ -201,6 +204,9 @@ def _ensure_session(member_id: str) -> None:
 
 
 def _sidebar() -> str:
+    """Sidebar: member picker, service status, Clear conversation and Reset demo data. Stops the page if a service is
+    down. Returns the signed-in member id.
+    """
     members = _members()
     with st.sidebar:
         st.divider()
@@ -267,6 +273,18 @@ def _recover_assistant() -> None:
             log.exception("Could not rebuild the assistant")
 
 
+def _reply_text(result: Any) -> str:
+    """The words the assistant said, and nothing else.
+
+    Do not use `str(result)` for this: when a run is paused for a confirmation, Strands makes `str(result)` the list of
+    pending confirmations (JSON-like text), which the member must never see. The confirmation is shown as a card instead.
+    """
+    if getattr(result, "interrupts", None):
+        blocks = (getattr(result, "message", None) or {}).get("content", [])
+        return "\n".join(b["text"] for b in blocks if isinstance(b, dict) and b.get("text")).strip()
+    return str(result).strip()
+
+
 def _run(agent_input: Any) -> None:
     """Send input to the assistant and record what comes back (a reply, or confirmations to show)."""
     ss = st.session_state
@@ -280,7 +298,7 @@ def _run(agent_input: Any) -> None:
         messages.append({"role": "assistant", "content": _explain_failure(exc)})
         _stash_active()
         return
-    text = str(result).strip()
+    text = _reply_text(result)
     if result.stop_reason == "interrupt":
         ss[PENDING] = [{"id": i.id, "name": i.name, "reason": i.reason} for i in result.interrupts]
     else:
@@ -291,6 +309,7 @@ def _run(agent_input: Any) -> None:
 
 
 def _submit(text: str) -> None:
+    """Add a typed message to the chat and send it to the assistant."""
     st.session_state[MESSAGES].append({"role": "user", "content": text})
     _run(text)
 
@@ -336,6 +355,9 @@ def _my_requests(member_id: str) -> None:
 
 # ------------------------------------------------------------------------------------------------ left: My pension
 def _my_pension(ctx) -> None:
+    """The left side: the member's pension (pot, allowance, beneficiaries, accounts), their requests, and the quick-start
+    buttons.
+    """
     ov = ctx.overview()
     used = ov["gross_contributions_this_tax_year"]
     st.subheader("My pension")
@@ -382,6 +404,7 @@ def _my_pension(ctx) -> None:
 
 # ------------------------------------------------------------------------------------------------ right: assistant
 def _assistant(ctx) -> None:
+    """The right side: the chat, any confirmation cards waiting for the member, the mock bank panel, and the message box."""
     ss = st.session_state
     st.subheader("Assistant")
     st.caption("Guidance only, not advice. Everything here is a fictional demonstration.")
@@ -436,6 +459,9 @@ def _assistant(ctx) -> None:
 
 # ------------------------------------------------------------------------------------------------ transparency
 def _transparency(member_id: str) -> None:
+    """The panels under the page that show what happened: the activity trail, the audit log (with download) and the
+    ready-made demo prompts.
+    """
     logs = get_logs()
     with st.expander("🔍 What the assistant did (activity)"):
         items = logs["activity"].items()
@@ -482,6 +508,9 @@ def _transparency(member_id: str) -> None:
 
 
 def render() -> None:
+    """The My pension page. Streamlit runs this whole function again on every click, so anything that must survive is
+    kept in the shared store or in session state, never in local variables.
+    """
     theme.page_width("wide")
     st.title("🏦 Acme Pensions")
     st.caption("Fictional pension provider · demonstration only")

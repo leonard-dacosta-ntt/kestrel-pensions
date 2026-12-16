@@ -9,6 +9,7 @@ SERVICES = ("http://127.0.0.1:8001/health", "http://127.0.0.1:8002/health")
 
 
 def _up() -> bool:
+    """True if the services these tests need are running."""
     try:
         return all(httpx.get(u, timeout=1).status_code == 200 for u in SERVICES)
     except httpx.HTTPError:
@@ -46,6 +47,7 @@ NOMINATION_REASON = {
 
 
 def make_app(reason_name: str = "confirm_payment") -> AppTest:
+    """A page script whose assistant is a scripted fake that asks for the given confirmation."""
     fake_src = f"""
 from tests.pension_fakes import FakeAgent
 from tests.test_pension_ui import PAYMENT_REASON, NOMINATION_REASON
@@ -58,6 +60,7 @@ pension_page.render()
 
 
 def start(at: AppTest) -> AppTest:
+    """Reset the services, load the page and send a first message."""
     httpx.post("http://127.0.0.1:8001/internal/reset")
     httpx.post("http://127.0.0.1:8002/internal/reset")
     at.run()
@@ -68,10 +71,12 @@ def start(at: AppTest) -> AppTest:
 
 
 def agent_of(at: AppTest):
+    """The assistant object the page is using."""
     return at.session_state["pension_agent"]
 
 
 def headings(at: AppTest) -> list[str]:
+    """The sub-headings currently on the page (e.g. 'Confirm your payment')."""
     return [s.value for s in at.subheader]
 
 
@@ -99,6 +104,7 @@ def undo_page_patches():
 
 
 def reset_services() -> None:
+    """Restore the demo data in both services."""
     httpx.post("http://127.0.0.1:8001/internal/reset")
     httpx.post("http://127.0.0.1:8002/internal/reset")
 
@@ -248,6 +254,7 @@ COLLEAGUE_PAGE = "from ai_chat_2026_12.ui import colleague_page\ncolleague_page.
 
 
 def raise_case(case_type="minor_beneficiary", payload=True, member=("M-001", "Alex Morgan")):
+    """Put one case in the shared queue and return it."""
     from ai_chat_2026_12.ui.pension_state import clear_logs, get_logs
 
     clear_logs()
@@ -263,6 +270,7 @@ def raise_case(case_type="minor_beneficiary", payload=True, member=("M-001", "Al
 
 
 def names(member_id="M-001"):
+    """The member's beneficiaries right now, as {name: share}."""
     r = httpx.get(f"http://127.0.0.1:8001/internal/nominations/{member_id}").json()
     return {n["name"]: n["share_percent"] for n in r["nominations"]}
 
@@ -460,6 +468,7 @@ class _Boom:
         self.calls = []
 
     def __call__(self, agent_input):
+        """Fail the way a hung connection does."""
         self.calls.append(agent_input)
         raise self.error
 
@@ -517,3 +526,14 @@ def test_the_dashboard_says_the_yearly_figure_includes_the_scheme_addition():
     tile = next(m for m in at.metric if m.label == "Added this year")
     assert "PLUS the amount the scheme adds" in tile.help
     assert any("plus the scheme's addition" in p.text for p in at.progress)
+
+
+def test_a_pending_confirmation_never_appears_as_text_in_the_chat():
+    """Regression: the confirmation's raw data (ids, 'reason', 'name') leaked into the chat as a reply."""
+    at = start(make_app("confirm_payment"))
+    shown = " ".join(m.value for m in at.chat_message[-1].markdown) if at.chat_message else ""
+    everything = " ".join(m.value for m in at.markdown) + shown
+    assert (
+        "before_tool_call" not in everything and "'reason'" not in everything and "interrupt" not in everything.lower()
+    )
+    assert "Confirm your payment" in headings(at), "the member still sees the card"

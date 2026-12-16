@@ -22,11 +22,13 @@ results: list[tuple[str, bool]] = []
 
 
 def check(label: str, ok: bool) -> None:
+    """Record and print one pass or fail check."""
     results.append((label, bool(ok)))
     print(f"   [{'PASS' if ok else 'FAIL'}] {label}")
 
 
 def names() -> dict[str, int]:
+    """The member's beneficiaries right now, as {name: share}."""
     return {
         n["name"]: n["share_percent"]
         for n in httpx.get(f"{PENSION}/internal/nominations/M-001", timeout=5).json()["nominations"]
@@ -34,6 +36,7 @@ def names() -> dict[str, int]:
 
 
 def fresh() -> dict:
+    """Reset both services and the shared logs, and return the logs."""
     httpx.post(f"{PENSION}/internal/reset", timeout=10)
     httpx.post("http://127.0.0.1:8002/internal/reset", timeout=10)
     clear_logs()
@@ -41,6 +44,7 @@ def fresh() -> dict:
 
 
 def run(prompt: str, member: Member, logs: dict):
+    """Send one prompt through the real assistant, as the signed-in member, answering any cards as `member` would."""
     ctx = create_context("M-001", get_scheme_rag(), logs["audit"], logs["activity"], logs["cases"])
     try:
         converse(build_assistant(ctx), ctx, member, prompt)

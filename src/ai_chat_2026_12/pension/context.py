@@ -15,7 +15,9 @@ from ai_chat_2026_12.rag.service import RagService
 class ToolClient(Protocol):
     """The part of an MCP client we use (real: strands MCPClient; tests: a fake)."""
 
-    def call_tool_sync(self, tool_use_id: str, name: str, arguments: dict[str, Any] | None = None) -> Any: ...
+    def call_tool_sync(self, tool_use_id: str, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        """Call one tool by name and return the raw MCP result."""
+        ...
 
 
 def parse_tool_result(result: Any) -> dict[str, Any]:
@@ -51,13 +53,17 @@ class AssistantContext:
     _recorded_final: set[str] = field(default_factory=set)
 
     def call(self, client: ToolClient, tool: str, **arguments: Any) -> dict[str, Any]:
+        """Call a tool on a service and return its JSON result as a dict (errors become {'error': ...})."""
         return parse_tool_result(client.call_tool_sync(f"ctx-{uuid.uuid4().hex[:8]}", tool, arguments))
 
     def overview(self) -> dict[str, Any]:
+        """The signed-in member's pension overview, from the pension service (over MCP)."""
         return self.call(self.pension, "get_pension_overview", member_id=self.member_id)
 
     def current_nominations(self) -> list[dict[str, Any]]:
+        """The member's current beneficiaries, from the pension service (over MCP)."""
         return self.call(self.pension, "get_nominations", member_id=self.member_id).get("nominations", [])
 
     def member_name(self) -> str:
+        """The member's name, falling back to their id if the service is unavailable."""
         return self.overview().get("name", self.member_id)

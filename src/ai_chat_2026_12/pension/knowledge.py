@@ -12,6 +12,7 @@ PDF_PATH = Path(__file__).with_name("scheme_rules.pdf")
 
 
 def get_scheme_rag() -> RagService:
+    """The RagService for the scheme rules. It has its own collection, so it never overwrites other documents."""
     return get_rag(COLLECTION)
 
 

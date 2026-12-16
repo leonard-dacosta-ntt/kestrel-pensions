@@ -1,3 +1,7 @@
+"""Tests for the pension service logic: overview, beneficiary updates, crediting a payment once, and a colleague's
+approved change (including the conflict check).
+"""
+
 from datetime import date
 
 from ai_chat_2026_12.services.pension_mcp.service import PensionService
@@ -6,10 +10,12 @@ TODAY = date(2026, 12, 15)
 
 
 def taylor(share=60):
+    """A beneficiary: Taylor Morgan, spouse."""
     return {"name": "Taylor Morgan", "relationship": "spouse", "date_of_birth": "1986-03-03", "share_percent": share}
 
 
 def sam(share=40):
+    """A beneficiary: Sam Morgan, sibling."""
     return {"name": "Sam Morgan", "relationship": "sibling", "date_of_birth": "1988-07-21", "share_percent": share}
 
 
@@ -75,6 +81,7 @@ KIT = {"name": "Kit Morgan", "relationship": "child", "date_of_birth": "2014-03-
 
 
 def reviewed(service, proposal, before=None, reviewer="Drew Reviewer"):
+    """Apply a colleague-approved nomination list, by default against the member's current list."""
     before = before if before is not None else service.get_nominations("M-001")["nominations"]
     return service.apply_reviewed_nominations("M-001", proposal, before, reviewer, TODAY)
 

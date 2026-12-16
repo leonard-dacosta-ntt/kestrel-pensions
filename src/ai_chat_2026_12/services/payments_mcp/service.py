@@ -22,6 +22,10 @@ DECISIONS = {"authorise": COMPLETED, "decline": "declined", "abandon": "abandone
 
 
 class PaymentService:
+    """The payment provider's logic: create payments, report their status, and (in this demo) also host the bank's
+    decision step. All state is in memory. See the module docstring for the payment lifecycle.
+    """
+
     def __init__(
         self,
         members: dict[str, dict[str, Any]] | None = None,
@@ -42,11 +46,17 @@ class PaymentService:
         self._counter = 1000
 
     def reset(self) -> None:
+        """Forget every payment and start numbering again (demo reset)."""
         with self._lock:
             self._payments, self._by_key, self._by_session, self._counter = {}, {}, {}, 1000
 
     # --- creating a payment (BR-1, BR-3, BR-4, BR-6) -------------------------------------------------------------
     def create_payment(self, member_id: str, source_account_id: str, amount: float, request_key: str) -> dict[str, Any]:
+        """Validate and create a payment that waits for the member's authorisation at the bank.
+
+        Checks the amount range, that the account belongs to the member and the holder name matches, and the yearly limit.
+        The same `request_key` always returns the same payment, so a retry can never pay twice.
+        """
         with self._lock:
             existing = self._by_key.get(request_key)
             if existing:  # BR-6: the same request never pays twice
@@ -113,6 +123,9 @@ class PaymentService:
 
     # --- reading status -------------------------------------------------------------------------------------------
     def get_payment_status(self, payment_id: str) -> dict[str, Any]:
+        """Current status of a payment. Also expires a payment left waiting, and retries a failed 'completed'
+        notification to the pension service.
+        """
         with self._lock:
             payment = self._payments.get(payment_id)
             if payment is None:
@@ -123,6 +136,7 @@ class PaymentService:
             return self._public(payment)
 
     def bank_info(self, bank_session: str) -> dict[str, Any]:
+        """What the mock bank page displays for a bank session."""
         with self._lock:
             payment = self._payment_for_session(bank_session)
             if payment is None:
@@ -139,6 +153,10 @@ class PaymentService:
 
     # --- the bank's decision: the only way a payment finishes (BR-5, BR-7) ---------------------------------------
     def bank_decision(self, bank_session: str, decision: str) -> dict[str, Any]:
+        """The member's decision at the mock bank. The ONLY way a payment moves to completed or failed.
+
+        Once a payment has ended it can never change again: an abandoned payment cannot be authorised later.
+        """
         with self._lock:
             payment = self._payment_for_session(bank_session)
             if payment is None:
@@ -158,15 +176,20 @@ class PaymentService:
 
     # --- internals -------------------------------------------------------------------------------------------------
     def _payment_for_session(self, bank_session: str) -> dict[str, Any] | None:
+        """Find the payment that belongs to a bank session id."""
         payment_id = self._by_session.get(bank_session)
         return self._payments.get(payment_id) if payment_id else None
 
     def _expire_if_needed(self, payment: dict[str, Any]) -> None:
+        """Mark a payment that was never authorised as failed (expired) once the time limit has passed."""
         if payment["status"] == AWAITING and self._clock() - payment["created_at"] > self._ttl:
             payment["status"] = FAILED
             payment["failure_reason"] = "expired"
 
     def _try_notify(self, payment: dict[str, Any]) -> None:
+        """Tell the pension service about a completed payment. If that fails the payment stays unnotified and the
+        attempt is repeated the next time the status is read, so a credit is never lost.
+        """
         if self._notify is None:
             payment["notified"] = True
             return
@@ -186,6 +209,7 @@ class PaymentService:
 
     @staticmethod
     def _public(payment: dict[str, Any]) -> dict[str, Any]:
+        """What a caller may see of a payment (hides internal fields)."""
         keys = ("payment_id", "status", "failure_reason", "amount", "source", "bank_session")
         out = {k: payment[k] for k in keys}
         out["member_id"] = payment["member_id"]

@@ -3,7 +3,7 @@
 A reference for the pension demo: every tool the assistant can call, what a "local tool" is, which file defines each
 thing, and where to change what. It was written from the running system and the actual files.
 
-Companion documents: [requirements](pension-assistant-requirements.md) (what it must do),
+Companion documents: [how the language model is used](pension-assistant-llm-usage.md), [requirements](pension-assistant-requirements.md) (what it must do),
 [plan](pension-assistant-plan.md) (how it was built, status, how to run), [architecture](architecture.md).
 
 ## Contents
@@ -136,9 +136,9 @@ tool to a server makes it appear without changing the assistant's tool list.
 
 | Item | Where |
 |---|---|
-| The agent and its single skill `score_change_risk` | `services/verification_a2a/server.py` |
-| The scoring logic (deterministic) | `pension/rules.py` `score_change_risk` |
-| The agent card (name, skill) | served at `http://127.0.0.1:8003/.well-known/agent-card.json` |
+| The agent and its single advertised skill `assess_change_risk` (defined explicitly in `build_skill()`) | `services/verification_a2a/server.py` |
+| The scoring logic (deterministic); the internal tool behind the skill is `score_change_risk` | `pension/rules.py`, and the `@tool` wrapper in `services/verification_a2a/server.py` |
+| The agent card (name, description, version `1.0.0`, skill with tags and an example) | served at `http://127.0.0.1:8003/.well-known/agent-card.json`; built in `build_server()` |
 | The A2A client call | `pension/agent.py` `_default_verifier`, used by `assess_risk` |
 
 ### 2.4 The other RAG page has its own tools
@@ -176,6 +176,36 @@ server exposes exactly two agent tools, and `tests/test_services_http.py` checks
 | Apply a colleague-approved nomination (`POST /internal/apply-reviewed-nominations`) and read nominations for review (`GET /internal/nominations/{member}`) | same | The Case queue page (`ui/colleague_page.py`) | Only a colleague can approve a beneficiary under 18 |
 | `POST /internal/reset`, `GET /health` | both servers | The Reset button, the run script, status dots | Demo and operations only |
 
+**Why the bank decision is not a tool.** The assistant can start a payment but has no way to finish one. Completing it
+is a different actor's job, and a missing tool is the strongest guarantee, because there is nothing for a model to be
+tricked into calling.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Assistant (two payment tools only)
+    participant Y as Payments service
+    actor Mem as Member
+    participant PS as Pension service
+
+    A->>Y: create_payment(request_key)
+    Y-->>A: status awaiting_bank
+    A->>Y: create_payment(same request_key)
+    Y-->>A: the same payment, no second one
+    Note over A,Y: There is no complete_payment tool.<br/>The model cannot finish a payment, however it is asked.
+    Mem->>Y: bank route: approve or decline (outside the agent)
+    alt approved
+        Y->>Y: status completed
+        Y->>PS: contribution completed (internal route)
+        PS->>PS: credit the pot, once only
+    else declined or left waiting
+        Y->>Y: status failed or expired
+        Note over PS: nothing is credited
+    end
+    A->>Y: get_payment_status
+    Y-->>A: the real outcome (a failed notification is retried here)
+```
+
 ## 5. The guard: rules that run before every tool
 
 **`src/ai_chat_2026_12/pension/approval.py`**, class `PensionGuard`, registered in `pension/agent.py`. It is a Strands hook
@@ -194,6 +224,38 @@ step, and tells the model when the member edited the amount.
 
 The confirmation cards that the member sees are rendered by `ui/cards.py` from the interrupt's data (the real tool
 arguments), and answered in `ui/pension_page.py`.
+
+How the pause and the resume work, step by step. The reply text is deliberately empty while a confirmation is pending,
+because Strands turns the result into the list of pending confirmations, which the member must never see.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Mem as Member
+    participant P as Page (pension_page.py)
+    participant S as Strands agent
+    participant G as PensionGuard
+
+    P->>S: agent(message)
+    S->>G: before(create_payment)
+    G->>G: verification, amount and limits rechecked in code
+    G->>S: event.interrupt("confirm_payment", reason=card data)
+    S-->>P: AgentResult, stop_reason = "interrupt", interrupts = [...]
+    Note over P: Saves the interrupts as PENDING,<br/>draws the card, disables the chat box.<br/>The reply text is empty on purpose.
+    P-->>Mem: Confirm your payment (card)
+    Mem->>P: Confirm, Edit amount or Cancel
+    P->>S: agent([ {interruptResponse: {interruptId, response}} ])
+    S->>G: before(create_payment) runs again
+    G->>G: event.interrupt now returns the member's answer
+    alt confirm, or edit with a valid amount
+        G-->>S: continue (amount replaced if edited)
+        Note over S: the payment tool runs
+    else cancel, invalid edit, or anything else
+        G-->>S: cancel_tool = "member cancelled, no money moved"
+        Note over S: the model is told, and explains kindly
+    end
+    S-->>P: AgentResult with the reply text
+```
 
 ## 6. Folder map
 

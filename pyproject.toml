@@ -12,9 +12,7 @@ dependencies = [
     "openai (>=1.0.0,<3.0.0)",
     "python-dotenv (>=1.0.0,<2.0.0)",
     "pypdf (>=7.4.0,<8.0.0)",
-    "weaviate-client (>=4.25.1,<5.0.0)",
-    "strands-agents[openai] (>=1.69.0,<2.0.0)",
-    "ddgs (>=9.0.0,<10.0.0)"
+    "weaviate-client (>=4.25.1,<5.0.0)"
 ]
 
 [tool.poetry]

@@ -1,3 +1,7 @@
+"""Tests for the scheme-rules PDF: real text on three pages, the right rules on the right pages, and the document
+agreeing with the numbers in the code.
+"""
+
 from pypdf import PdfReader
 
 from ai_chat_2026_12.pension.knowledge import PDF_PATH

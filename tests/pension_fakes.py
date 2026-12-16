@@ -20,12 +20,16 @@ class FakeMCP:
         self.handlers = handlers
 
     def call_tool_sync(self, tool_use_id: str, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Call the matching service method and wrap its result the way a real MCP client would."""
         result = self.handlers[name](**(arguments or {}))
         return {"status": "success", "toolUseId": tool_use_id, "content": [{"text": json.dumps(result)}]}
 
 
 class FakeRag:
+    """A stand-in knowledge base that returns canned text with a page number."""
+
     def search_text(self, query: str) -> str:
+        """Canned passage text, shaped like the real one."""
         return f"[Page 1] fake rules text for: {query}"
 
 
@@ -39,6 +43,7 @@ class FakeBeforeEvent:
         self.interrupts: list[tuple[str, Any]] = []
 
     def interrupt(self, name: str, reason: Any = None, response: Any = None) -> Any:
+        """Return the scripted answer, or pause like the real one (raise InterruptException) when none was scripted."""
         self.interrupts.append((name, reason))
         if name in self.answers:
             return self.answers[name]
@@ -46,6 +51,8 @@ class FakeBeforeEvent:
 
 
 class FakeAfterEvent:
+    """Mimics the event Strands sends after a tool ran."""
+
     def __init__(
         self, name: str, tool_input: dict[str, Any], result: dict[str, Any], cancel_message: str | None = None
     ):
@@ -55,10 +62,14 @@ class FakeAfterEvent:
 
 
 def ok_result(data: dict[str, Any]) -> dict[str, Any]:
+    """Wrap data the way a successful MCP tool result looks."""
     return {"status": "success", "toolUseId": "tu-1", "content": [{"text": json.dumps(data)}]}
 
 
 def make_ctx(member_id: str = "M-001") -> tuple[AssistantContext, PensionService, PaymentService]:
+    """A session wired to the REAL service classes in the same process (no network), with fakes for the model and the
+    rules search. Returns the context and the two services.
+    """
     pension = PensionService()
     payments = PaymentService(
         allowance_lookup=lambda m: pension.allowance(m)["gross_ytd"],
@@ -85,6 +96,7 @@ def make_ctx(member_id: str = "M-001") -> tuple[AssistantContext, PensionService
 def verified(
     ctx: AssistantContext, *, action: str = "proceed", net: float = 3000.0, replaces: bool = False, level: str = "low"
 ) -> None:
+    """Pretend a verification already ran for this member, so a test can reach the gates behind it."""
     ctx.verification = {
         "score": 0,
         "level": level,
@@ -101,12 +113,18 @@ NS = SimpleNamespace
 
 
 class FakeResult:
+    """Stands in for what an agent returns: a stop reason, any interrupts, and the text."""
+
     def __init__(self, stop_reason: str, text: str = "", interrupts=None) -> None:
         self.stop_reason = stop_reason
         self.interrupts = interrupts or []
         self._text = text
+        self.message = {"content": [{"text": text}] if text else []}
 
     def __str__(self) -> str:
+        """Like the real class: with interrupts present, the string is the list of interrupts, not the reply text."""
+        if self.interrupts:
+            return str([{"id": i.id, "name": i.name, "reason": i.reason} for i in self.interrupts])
         return self._text
 
 
@@ -118,6 +136,7 @@ class FakeAgent:
         self.calls: list = []
 
     def __call__(self, agent_input):
+        """Record the input and return the next scripted result."""
         self.calls.append(agent_input)
         step = self.script.pop(0) if self.script else ("end", "(no more script)")
         if step[0] == "interrupt":

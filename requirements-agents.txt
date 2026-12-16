@@ -1,0 +1,13 @@
+# Packages installed with pip, NOT by Poetry.
+#
+# Why: Poetry's dependency resolver does not finish on strands-agents (it depends on boto3/botocore, and the resolver
+# tries hundreds of versions of botocore). Everything else is in pyproject.toml and poetry.lock.
+#
+# Install after `poetry install`:
+#     poetry run pip install -r requirements-agents.txt
+#
+# Versions are pinned to the ones the demo was tested with.
+
+strands-agents[openai,a2a]==1.69.0   # the agent framework; the extras bring the OpenAI model and the A2A server and client
+ddgs==9.16.1                         # web search for the Agentic RAG page
+fpdf2==2.9.0                         # generates the fictional rules PDF (scripts/make_scheme_pdf.py)

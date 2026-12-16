@@ -1,3 +1,7 @@
+"""Tests for settings: the endpoint works however it is written, every missing variable is reported at once, and the
+embedding deployment has a default.
+"""
+
 import pytest
 
 from ai_chat_2026_12.config import ConfigError, Settings

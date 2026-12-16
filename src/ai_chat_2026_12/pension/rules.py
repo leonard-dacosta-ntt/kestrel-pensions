@@ -90,6 +90,7 @@ def calculate_contribution(net_amount: float, gross_ytd: float) -> dict[str, Any
 
 
 def age_on(date_of_birth: date, today: date) -> int:
+    """Whole years between a date of birth and `today`."""
     years = today.year - date_of_birth.year
     if (today.month, today.day) < (date_of_birth.month, date_of_birth.day):
         years -= 1

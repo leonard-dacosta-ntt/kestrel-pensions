@@ -1,3 +1,7 @@
+"""Tests for the assistant's local tools: the calculations, building the verification request from real data, a
+refused or unusable verification never allowing a change, and the case rules.
+"""
+
 import asyncio
 import json
 
@@ -9,10 +13,12 @@ from tests.pension_fakes import make_ctx
 
 
 def tools_for(member_id="M-001", verifier=None):
+    """The local tools for a member, with a verifier that runs the real scoring rules and no model."""
     ctx, *_ = make_ctx(member_id)
     sent = []
 
     async def default_verifier(text: str) -> str:
+        """A verifier that uses the real scoring rules directly (what the verification agent does, minus the model)."""
         sent.append(text)
         facts = json.loads(text.split("Facts: ", 1)[1])
         return assess_change_risk(**facts)  # the real deterministic scoring, no model
@@ -23,6 +29,7 @@ def tools_for(member_id="M-001", verifier=None):
 
 
 def call(tool, **kwargs):
+    """Call a tool and parse its JSON reply."""
     result = tool(**kwargs)
     if asyncio.iscoroutine(result):
         result = asyncio.run(result)
@@ -83,6 +90,7 @@ def test_vulnerable_member_is_escalated_even_with_a_zero_score():
 )
 def test_unusable_verification_replies_never_allow_proceeding(reply):
     async def bad(_):
+        """A verifier that returns the given unusable reply."""
         return reply
 
     ctx, t, _ = tools_for(verifier=bad)
@@ -92,6 +100,7 @@ def test_unusable_verification_replies_never_allow_proceeding(reply):
 
 def test_unreachable_verifier_never_allows_proceeding():
     async def down(_):
+        """A verifier that cannot be reached."""
         raise ConnectionError("agent down")
 
     ctx, t, _ = tools_for(verifier=down)

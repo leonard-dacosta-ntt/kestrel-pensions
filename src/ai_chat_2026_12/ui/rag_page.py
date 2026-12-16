@@ -25,6 +25,7 @@ MODES = ["Agentic RAG", "Classic RAG"]
 
 
 def render() -> None:
+    """The Agentic RAG page: upload a PDF, then ask questions with either the agent or classic RAG."""
     theme.page_width("narrow")
     st.title("📄 Agentic RAG")
     st.caption("Strands agent · Weaviate vector search · PDF upload")
@@ -46,11 +47,13 @@ def render() -> None:
 
 
 def _reset_conversation() -> None:
+    """Start a fresh conversation (the agent forgets the earlier chat)."""
     st.session_state[MESSAGES] = []
     st.session_state.pop(AGENT, None)  # a new agent = fresh memory
 
 
 def _sidebar() -> str:
+    """Sidebar: Clear conversation and the choice between Agentic and Classic RAG. Returns the chosen mode."""
     with st.sidebar:
         st.divider()
         if clear_button("rag_clear"):
@@ -65,6 +68,7 @@ def _sidebar() -> str:
 
 
 def _upload(rag: RagService) -> None:
+    """Handle the PDF upload: index it once per new file, then reset the conversation."""
     uploaded = st.file_uploader("Upload a PDF document", type=["pdf"])
     # Index only when a NEW file arrives, so we don't re-embed on every rerun.
     if not uploaded or uploaded.name == st.session_state[INDEXED_FILE]:
@@ -102,6 +106,7 @@ def _vector_entries(rag: RagService) -> None:
 
 
 def _chat(rag: RagService, mode: str) -> None:
+    """The question box and the answers, using the chosen mode."""
     messages: list[dict] = st.session_state[MESSAGES]
     render_history(messages)
 

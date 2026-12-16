@@ -1,3 +1,5 @@
+"""Tests for the sentence-aware chunker: empty text, size limits, long unpunctuated text and overlap."""
+
 from ai_chat_2026_12.rag.chunking import chunk_text
 
 

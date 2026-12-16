@@ -34,10 +34,12 @@ STAFF_KEY = "colleague_name"
 
 
 def _pension_base() -> str:
+    """The pension service's base web address (the MCP address without its /mcp part)."""
     return PENSION_URL.removesuffix("/mcp")
 
 
 def _table(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Rows for st.table, with a placeholder row when nobody is nominated."""
     return [
         {
             "Name": r["name"],
@@ -50,6 +52,7 @@ def _table(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
 
 
 def _live_nominations(member_id: str) -> list[dict[str, Any]] | None:
+    """The member's beneficiaries right now, so the colleague sees the real 'before'. None if the service is down."""
     try:
         return httpx.get(f"{_pension_base()}/internal/nominations/{member_id}", timeout=5).json().get("nominations", [])
     except httpx.HTTPError, ValueError:
@@ -57,6 +60,10 @@ def _live_nominations(member_id: str) -> list[dict[str, Any]] | None:
 
 
 def _approve(case: dict[str, Any], colleague: str, note: str) -> None:
+    """Approve and apply an under-18 case: ask the pension service to apply the member's proposal, and only if that
+    works mark the case approved and write the audit entries. If it is refused (for example the member's list
+    changed meanwhile) the case stays open and the colleague sees why.
+    """
     logs = get_logs()
     payload = case["payload"]
     try:
@@ -93,6 +100,9 @@ def _approve(case: dict[str, Any], colleague: str, note: str) -> None:
 
 
 def _decide(case: dict[str, Any], status: str, colleague: str, note: str) -> None:
+    """Record a colleague's decision (reject or resolve) on a case, with an audit entry. Refused if the colleague is the
+    member who raised the case.
+    """
     logs = get_logs()
     if logs["cases"].decide(case["case_id"], status, colleague, note):
         logs["audit"].add(
@@ -104,6 +114,9 @@ def _decide(case: dict[str, Any], status: str, colleague: str, note: str) -> Non
 
 
 def _case_card(case: dict[str, Any], colleague: str) -> None:
+    """One case: its details, the proposed change beside the current list when there is one, and the actions that
+    are allowed (acknowledge, approve and apply, reject, or mark resolved).
+    """
     logs = get_logs()
     status = case["status"]
     title = (
@@ -156,6 +169,7 @@ def _case_card(case: dict[str, Any], colleague: str) -> None:
 
 
 def render() -> None:
+    """The Case queue page for colleagues: pick who you are, then handle the cases the assistant handed over."""
     theme.page_width("wide")
     st.title("🧑‍💼 Colleague case queue")
     st.caption("Requests the assistant handed to a person. Fictional demo data. Members cannot handle their own cases.")

@@ -1,57 +1,144 @@
 # Project structure
 
+The authoritative map of every source, script and test file. A test (`tests/test_docs.py`) fails if a file is added
+without being named here, so this page cannot silently go out of date.
+
+New here? Read [study-guide.md](study-guide.md) first: it says in what order to read these files.
+
+## The complete tree
+
 ```
 ai_chat_2026_12/
-├── app.py                      # Entry point: page config, theme, settings check, navigation
-├── pyproject.toml              # Dependencies + pytest/ruff config
-├── .env                        # Local secrets (git-ignored)
-├── .env.example                # Template listing every variable
+├── app.py                          Entry point: page setup, theme, settings check, navigation (4 pages)
+├── pyproject.toml                  Dependencies, pytest and ruff settings
+├── poetry.lock                     Locked versions (Strands and friends are installed with pip, see operations.md)
+├── .env                            Your real settings (git-ignored)
+├── .env.example                    Template listing every variable
 ├── .gitignore
-├── README.md                   # Quick start
-├── docs/                       # This documentation
-├── src/ai_chat_2026_12/
-│   ├── config.py               # Settings: the only reader of environment variables
-│   ├── clients.py              # OpenAI + Weaviate client factories (cached)
-│   ├── bootstrap.py            # Composition root: wires RagService together
-│   ├── chat/
-│   │   └── service.py          # stream_reply(): plain chat
-│   ├── rag/
-│   │   ├── models.py           # Chunk, Hit, format_hits
-│   │   ├── chunking.py         # chunk_text, extract_chunks (PDF -> chunks)
-│   │   ├── embeddings.py       # Embedder: text -> vectors
-│   │   ├── vectorstore.py      # VectorStore: the only Weaviate-aware module
-│   │   ├── service.py          # RagService facade: index / search / inspect
-│   │   ├── prompts.py          # All prompt text
-│   │   ├── classic.py          # Classic RAG pipeline
-│   │   └── agent.py            # Agentic RAG: tools + build_agent()
-│   └── ui/
-│       ├── theme.py            # CSS + hero banner
-│       ├── components.py       # Shared widgets: message, history, clear button
-│       ├── chat_page.py        # Chat page
-│       └── rag_page.py         # RAG page
-└── tests/
-    ├── test_chunking.py        # Pure logic
-    ├── test_config.py          # Settings and endpoint normalisation
-    └── test_rag_service.py     # RagService with fakes
+├── README.md                       Overview and quick start
+├── docs/                           All documentation (docs/README.md is the index)
+│
+├── src/ai_chat_2026_12/            THE PACKAGE
+│   ├── config.py                   Settings: the only reader of environment variables; timeouts and limits
+│   ├── clients.py                  OpenAI-compatible client and vector-database client factories (cached)
+│   ├── bootstrap.py                Composition root: wires RagService together (get_rag takes a collection name)
+│   │
+│   ├── chat/                       The plain chatbot page's logic
+│   │   └── service.py              stream_reply(): stream a model reply for a conversation
+│   │
+│   ├── rag/                        Generic retrieval building blocks (used by the pension assistant AND the RAG page)
+│   │   ├── models.py               Chunk and Hit types, format_hits
+│   │   ├── chunking.py             chunk_text (sentence-aware, with overlap) and extract_chunks (PDF to chunks)
+│   │   ├── embeddings.py           Embedder: text to vectors, in batches
+│   │   ├── vectorstore.py          VectorStore: the only code that talks to Weaviate
+│   │   ├── service.py              RagService facade: index a PDF, search, inspect
+│   │   ├── prompts.py              Prompts for the RAG page
+│   │   ├── classic.py              Classic RAG: retrieve once, then one model call
+│   │   └── agent.py                Agentic RAG: an agent with search_document and search_web tools
+│   │
+│   ├── pension/                    THE PENSION ASSISTANT (runs inside the Streamlit process)
+│   │   ├── rules.py                ALL business rules, limits and risk scoring: the single source of truth, pure code
+│   │   ├── mock_data.py            Five fictional members (dates are relative, so the demo behaves the same every day)
+│   │   ├── agent.py                Builds the assistant, connects MCP and A2A, holds the system prompt
+│   │   ├── tools.py                The 6 local tools (search_rules, calculate_contribution, validate_nomination, ...)
+│   │   ├── approval.py             The guard hook: identity, verification gate, confirmations, audit
+│   │   ├── context.py              Per-conversation state and access to the services
+│   │   ├── audit.py                Audit log, activity trail and the colleague case queue
+│   │   ├── knowledge.py            The rules PDF as its own vector collection (PensionSchemeRules)
+│   │   ├── models.py               The language model (Azure OpenAI) used by agents
+│   │   └── scheme_rules.pdf        The fictional rules document (generated by scripts/make_scheme_pdf.py)
+│   │
+│   ├── services/                   SEPARATE PROCESSES. They never import each other or the interface
+│   │   ├── pension_mcp/            Pension MCP server, port 8001
+│   │   │   ├── server.py           The network layer: 3 MCP tools plus internal web routes
+│   │   │   └── service.py          PensionService: the logic, with no network code
+│   │   ├── payments_mcp/           Payments MCP server, port 8002
+│   │   │   ├── server.py           The network layer: 2 MCP tools plus the bank-simulation and admin routes
+│   │   │   └── service.py          PaymentService: payment states, plus the bank's decision step
+│   │   └── verification_a2a/       Verification AGENT, port 8003
+│   │       └── server.py           The agent, its scoring tool and its agent card, served over A2A
+│   │
+│   └── ui/                         Streamlit pages and shared widgets. The only layer allowed to import streamlit
+│       ├── pension_page.py         My pension: assistant, confirmation cards, bank panel, activity, audit, demo prompts
+│       ├── colleague_page.py       Case queue: acknowledge, approve and apply, reject, resolve
+│       ├── cards.py                Confirmation cards and the mock bank panel (native, from the real tool arguments)
+│       ├── pension_state.py        Case queue, audit log and activity trail shared across browser sessions
+│       ├── chat_page.py            The plain Chat page
+│       ├── rag_page.py             The Agentic RAG page
+│       ├── components.py           Shared chat widgets
+│       ├── menu.py                 The sidebar menu, with a live badge of unread cases on "Case queue" (refreshes every 3s)
+│       └── theme.py                Styling and page width
+│
+├── scripts/                        Run, set up and check things from the command line
+│   ├── run_demo.sh                 Start the three services and the app (--reset restores demo data)
+│   ├── make_scheme_pdf.py          Generate the fictional rules PDF
+│   ├── index_scheme_rules.py       Load that PDF into the vector database (--force rebuilds, --show inspects)
+│   ├── run_scenarios.py            Live scenarios S1 to S5 against the real model (also the shared helper below)
+│   ├── run_edge_scenarios.py       Live edge cases: limits, validation, injection, other members' data
+│   ├── run_approval_scenario.py    Live under-18 flow, including the colleague's approval
+│   ├── run_demo_prompts.py         Runs the beneficiary demo prompts exactly as shown in the app
+│   ├── run_ui_scenario.py          Drives the real page headlessly and clicks every card
+│   └── measure_model_usage.py      Measures reasoning cycles, tokens and tool calls for one scenario
+│
+└── tests/                          Automated tests (run: poetry run pytest)
+    ├── pension_fakes.py            Helpers: fake clients, a scripted fake assistant, fake events
+    ├── test_pension_rules.py       Limits, top-up, beneficiary rules, risk scoring and its boundaries
+    ├── test_pension_service.py     Pension service logic and colleague-approved changes
+    ├── test_payments_service.py    Payment states, only the bank completes, idempotency, expiry
+    ├── test_verification_tool.py   The verification agent's scoring tool and its agent card
+    ├── test_approval.py            The guard: identity, verification gate, confirm, edit, cancel, audit
+    ├── test_pension_tools.py       The local tools, and failed verification never allowing a change
+    ├── test_cases.py               The case queue, including "a member can never act on their own case"
+    ├── test_scheme_pdf.py          The rules PDF agrees with the numbers in the code
+    ├── test_import_boundary.py     No cross-imports; internal routes are not tools; the get_rag signature
+    ├── test_neutrality.py          No real company or vendor names anywhere in the project
+    ├── test_menu.py                What counts as unread, how the badge is drawn, and that the menu follows new cases
+    ├── test_docs.py                The docs index, the paths named in docs, and this tree stay up to date
+    ├── test_services_http.py       The running services over real MCP and HTTP (skipped if they are down)
+    ├── test_pension_ui.py          The pages headlessly, with a scripted fake assistant
+    ├── test_chunking.py            The sentence-aware chunker
+    ├── test_config.py              Settings and endpoint handling
+    └── test_rag_service.py         RagService with fakes
 ```
+
+Folders created while running, and git-ignored: `.run/` (logs), `.weaviate_data/` (the vector database's files).
+
+## What "service" means here
+
+The word is used three ways, which is easy to mix up:
+
+| Meaning | What it is | Examples |
+|---|---|---|
+| **A running program** | A separate process with its own port that other parts call over the network | The pension service (8001), the payments service (8002), the verification agent (8003) |
+| **A Python class named `...Service`** | Business logic inside a program; no network | `PensionService`, `PaymentService`, `RagService` |
+| **An outside service** | A product run by someone else | The Azure OpenAI service |
+
+Each of the two tool servers has two layers: `server.py` is the program (it speaks MCP and HTTP) and `service.py` is the class
+with the logic. `RagService` is a class inside the app, not a separate program, and the verification agent sits in
+`services/` because it is a separate program, although it is an agent and has no `service.py`.
 
 ## Organising principle
 
 Code is grouped by **responsibility and layer**, not by file type. Two questions place any new code:
 
-1. *Does it touch Streamlit?* Yes: `ui/`. No: somewhere else, and it must not import `streamlit`.
-2. *Which external system does it talk to?* Weaviate: `rag/vectorstore.py`. Embeddings: `rag/embeddings.py`.
-   Chat LLM: `chat/` or `rag/classic.py` / `rag/agent.py`. Env vars: `config.py` only.
+1. *Does it touch Streamlit?* Yes: `ui/` (or `app.py`). No: somewhere else, and it must not import `streamlit`.
+2. *Which external system does it talk to?* The vector database: `rag/vectorstore.py`. Embeddings: `rag/embeddings.py`.
+   The chat model: `pension/models.py` (agents), `chat/` or `rag/classic.py` (the other pages). Environment variables:
+   `config.py` only.
+
+Dependencies point one way: `ui` → `pension` / `rag` / `chat` → `clients`, `config`. The `services/` programs only import
+the pure `pension/rules.py` and `pension/mock_data.py`. `tests/test_import_boundary.py` enforces this.
 
 ## Naming and conventions
 
-- **Services are classes** that receive dependencies in `__init__` (`Embedder`, `VectorStore`, `RagService`). That is what
-  lets tests pass fakes.
-- **Pure logic is functions** (`chunk_text`, `format_hits`).
-- **Data crossing layers is a small frozen dataclass** (`Chunk`, `Hit`), not a raw dict or SDK object.
-- **Constants** (session keys, prompts, tuning defaults) are named at the top of the module or in `Settings`, never
-  repeated as string literals.
-- **Type hints** on all public functions. `ruff` enforces imports and common bugs (`ruff check .`, `ruff format .`).
+- **Services are classes** that receive their dependencies in `__init__` (`Embedder`, `VectorStore`, `RagService`,
+  `PensionService`). That is what lets tests pass fakes.
+- **Pure logic is functions** (`chunk_text`, `format_hits`, everything in `pension/rules.py`).
+- **Data crossing layers is a small frozen dataclass** (`Chunk`, `Hit`), not a raw dict or an SDK object.
+- **Constants** (session keys, prompts, limits, scoring weights) are named at the top of the module or in `Settings`,
+  never repeated as string literals.
+- **Every function, class and module has a docstring** that says what it is for and why it exists. Type hints on all
+  public functions. `ruff` enforces imports and common bugs (`ruff check .`, `ruff format .`).
 
 ## Recipes
 
@@ -61,12 +148,23 @@ Code is grouped by **responsibility and layer**, not by file type. Two questions
 2. Add it to `.env.example`.
 3. Add a case to `tests/test_config.py`.
 
-### Add a tool to the agent
+### Add a local tool to the pension assistant
 
-1. In `rag/agent.py`, inside `make_tools`, add a function decorated with `@tool`. Write the docstring as instructions
-   to the model (what it does, when to use it, what each argument means).
-2. Return it from `make_tools`.
-3. Update `AGENT_PROMPT` in `rag/prompts.py` if the tool changes the policy (for example when to prefer it).
+1. In `pension/tools.py`, inside `make_local_tools`, add a function with `@tool`. Write its docstring as instructions to
+   the model: what it does, when to use it, and what each argument means.
+2. Add it to the returned list, and its name to `SOURCES` in `pension/approval.py` so the activity panel labels it.
+3. Add a test in `tests/test_pension_tools.py`.
+
+### Add an MCP tool
+
+1. In the right `services/*/server.py`, add a function with `@server.tool(description=...)`; put the logic in that
+   folder's `service.py`.
+2. Restart that service. The assistant discovers it by itself.
+
+### Add a confirmation step for a tool
+
+Add the tool's name to the gate in `pension/approval.py` (`before`), and a card in `ui/cards.py`. Test it in
+`tests/test_approval.py`. Only an explicit confirm may let it run.
 
 ### Add a page
 
@@ -74,59 +172,30 @@ Code is grouped by **responsibility and layer**, not by file type. Two questions
 2. Register it in `app.py`: `st.Page(<name>_page.render, title=..., icon=..., url_path=...)`.
 3. Use `ui/components.py` and `ui/theme.py` instead of copying widgets or CSS.
 
+### Add a service (a separate program)
+
+Create a folder under `services/` with `server.py` (network layer) and, if it has logic, `service.py`. Start it in
+`scripts/run_demo.sh`. Never import it from the app: talk to it over MCP, A2A or HTTP.
+
 ### Swap the vector database
 
-Re-implement `VectorStore` (`reset`, `add`, `search`, `count`, `sample`) against the new database and change one line
-in `bootstrap.get_rag()`. Nothing else should need to change. If something else does, a layer boundary was crossed.
+Re-implement `VectorStore` (`reset`, `add`, `search`, `count`, `sample`) against the new database and change one line in
+`bootstrap.get_rag()`. Nothing else should need to change. If something else does, a layer boundary was crossed.
 
 ### Change the chunking strategy
 
 Edit `rag/chunking.py` (or tune `chunk_size` / `chunk_overlap` in `Settings`). Add a test in `tests/test_chunking.py`,
-then re-upload the PDF, because existing vectors were built from the old chunks.
+then rebuild the index (`scripts/index_scheme_rules.py --force`, or re-upload on the RAG page), because the existing
+vectors were built from the old chunks.
 
-### Use a different LLM or embedding model
+### Use a different language or embedding model
 
-- Chat/agent: change `AZURE_COMPLETION_MODEL`.
-- Embeddings: change `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` **and re-index**. Vectors from different models cannot be
-  compared.
+- Chat and agents: change `AZURE_COMPLETION_MODEL`, restart the app and the verification agent, then run the live scenarios.
+- Embeddings: change `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` **and rebuild the index**. Vectors from different models cannot
+  be compared.
 
-## Pension assistant demo (added for the hackathon)
+## The guarantees the structure protects
 
-Four processes, one package (see [pension-assistant-plan.md](pension-assistant-plan.md)):
-
-```
-src/ai_chat_2026_12/
-  pension/                       # the assistant (runs inside the Streamlit process)
-    rules.py                     # ALL business rules, limits and scoring: the single source of truth (pure)
-    mock_data.py                 # fictional members with relative dates
-    agent.py                     # builds the Strands assistant; connects to the two MCP services; system prompt
-    approval.py                  # guard hook: member enforcement, verification gate, confirmation interrupts, audit
-    tools.py                     # local tools: search_rules, calculate_contribution, validate_nomination, assess_risk (A2A), create_case
-    context.py                   # per-session state and MCP/A2A access
-    audit.py                     # audit log, activity trail, colleague case queue
-    knowledge.py                 # scheme-rules PDF indexed into its own vector collection
-    scheme_rules.pdf             # generated by scripts/make_scheme_pdf.py
-    models.py                    # the Azure OpenAI model used by agents
-  services/                      # separate processes; never import each other or the UI
-    pension_mcp/                 # MCP server (8001): overview, nominations; internal contribution notification
-    payments_mcp/                # MCP server (8002) + bank simulation routes (not agent tools)
-    verification_a2a/            # Strands agent served over A2A (8003); deterministic scoring tool
-  ui/
-    pension_page.py              # My pension + assistant + cards + bank panel + transparency panels
-    colleague_page.py            # case queue
-    cards.py                     # confirmation cards and mock bank panel (native, from real tool arguments)
-    pension_state.py             # shared audit/activity/case state across members
-scripts/
-  run_demo.sh                    # start everything; --reset restores demo data
-  run_scenarios.py               # S1 to S5 against live services and model, asserting final state
-  run_ui_scenario.py             # S1 through the real page, clicking every card
-  make_scheme_pdf.py             # regenerates the fictional rules PDF
-tests/
-  test_pension_rules.py, test_pension_service.py, test_payments_service.py, test_verification_tool.py,
-  test_approval.py, test_pension_tools.py, test_scheme_pdf.py, test_import_boundary.py, test_neutrality.py,
-  test_services_http.py (needs services), test_pension_ui.py (headless UI, scripted assistant), pension_fakes.py
-```
-
-Rules that keep the demo honest: the assistant cannot authorise a payment (only the bank simulation route can), cannot
-credit a pension (the payments service notifies the pension service), and cannot choose another member's data (the guard
-hook overwrites `member_id`). `tests/test_import_boundary.py` and `tests/test_approval.py` enforce these.
+The assistant cannot authorise a payment (only the bank simulation route can), cannot credit a pension (the payments
+service notifies the pension service), and cannot choose another member's data (the guard overwrites `member_id`).
+`tests/test_import_boundary.py` and `tests/test_approval.py` enforce these.

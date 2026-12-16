@@ -1,3 +1,7 @@
+"""Tests for pension/rules.py: contribution limits and the 25% top-up, beneficiary rules, and the risk scoring with
+its boundaries. These pin the exact numbers the demo relies on.
+"""
+
 from datetime import date
 
 import pytest
@@ -46,6 +50,7 @@ def test_relief_rounds_to_pence():
 
 # ---- nominations (BR-10 to BR-12) -----------------------------------------------------------------------------------
 def nominee(name="Taylor Morgan", rel="spouse", dob="1986-03-03", share=60):
+    """A beneficiary record for a test (defaults to Taylor Morgan, spouse, 60%)."""
     return {"name": name, "relationship": rel, "date_of_birth": dob, "share_percent": share}
 
 

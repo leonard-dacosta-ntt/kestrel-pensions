@@ -17,6 +17,7 @@ def render_message(message: dict) -> None:
 
 
 def render_history(messages: list[dict]) -> None:
+    """Draw every message of a conversation."""
     for message in messages:
         render_message(message)
 

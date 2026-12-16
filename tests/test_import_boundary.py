@@ -8,6 +8,7 @@ SERVICES = ("pension_mcp", "payments_mcp", "verification_a2a")
 
 
 def imports_of(path: Path) -> set[str]:
+    """Every module named in an import statement in a file."""
     found: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text())):
         if isinstance(node, ast.Import):
@@ -18,6 +19,7 @@ def imports_of(path: Path) -> set[str]:
 
 
 def files(folder: str) -> list[Path]:
+    """All Python files under a folder of the package."""
     return [p for p in (SRC / folder).rglob("*.py")]
 
 

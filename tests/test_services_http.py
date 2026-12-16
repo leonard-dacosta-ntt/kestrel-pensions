@@ -10,6 +10,7 @@ PENSION, PAYMENTS = "http://127.0.0.1:8001", "http://127.0.0.1:8002"
 
 
 def _up(url: str) -> bool:
+    """True if the service at this address answers its health check."""
     try:
         return httpx.get(f"{url}/health", timeout=1).status_code == 200
     except httpx.HTTPError:
@@ -20,6 +21,7 @@ pytestmark = pytest.mark.skipif(not (_up(PENSION) and _up(PAYMENTS)), reason="de
 
 
 def call(client: MCPClient, name: str, **args):
+    """Call a tool on a running service and parse the JSON reply."""
     res = client.call_tool_sync("t", name, args)
     assert res["status"] == "success", res
     return json.loads(res["content"][0]["text"])
@@ -27,12 +29,14 @@ def call(client: MCPClient, name: str, **args):
 
 @pytest.fixture(autouse=True)
 def fresh_state():
+    """Before every test: restore the demo data."""
     httpx.post(f"{PENSION}/internal/reset")
     httpx.post(f"{PAYMENTS}/internal/reset")
 
 
 @pytest.fixture
 def clients():
+    """Open MCP connections to both running services for one test."""
     pension, payments = MCPClient(url=f"{PENSION}/mcp"), MCPClient(url=f"{PAYMENTS}/mcp")
     with pension, payments:
         yield pension, payments

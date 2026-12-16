@@ -21,6 +21,11 @@ MEMBER_ID_HELP = "The member's ID. Always pass 'ME': the application fills in th
 
 
 def build_server(service: PensionService | None = None) -> MCPServer:
+    """Create the pension MCP server.
+
+    Three AGENT TOOLS (get_pension_overview, get_nominations, update_nominations) plus internal routes the assistant
+    cannot call: crediting a payment, reading the allowance, a colleague's approval, reset and health.
+    """
     service = service or PensionService()
     server = MCPServer("pension-service")
 
@@ -32,6 +37,7 @@ def build_server(service: PensionService | None = None) -> MCPServer:
         )
     )
     def get_pension_overview(member_id: str) -> dict[str, Any]:
+        """MCP tool: pot, yearly total, linked accounts and flags for the member."""
         return service.get_overview(member_id)
 
     @server.tool(
@@ -41,6 +47,7 @@ def build_server(service: PensionService | None = None) -> MCPServer:
         )
     )
     def get_nominations(member_id: str) -> dict[str, Any]:
+        """MCP tool: the member's current beneficiaries."""
         return service.get_nominations(member_id)
 
     @server.tool(
@@ -52,11 +59,15 @@ def build_server(service: PensionService | None = None) -> MCPServer:
         )
     )
     def update_nominations(member_id: str, nominations: list[dict[str, Any]]) -> dict[str, Any]:
+        """MCP tool: replace the member's whole beneficiary list. Validated here again, whatever the caller did; a
+        beneficiary under 18 is refused.
+        """
         return service.update_nominations(member_id, nominations)
 
     # --- internal routes: NOT agent tools --------------------------------------------------------------------
     @server.custom_route("/internal/contribution-completed", methods=["POST"])
     async def contribution_completed(request: Request) -> JSONResponse:
+        """Route, NOT a tool: the payments service reports a completed payment and the pot is credited (once)."""
         body = await request.json()
         result = service.contribution_completed(
             payment_id=str(body["payment_id"]),
@@ -69,14 +80,19 @@ def build_server(service: PensionService | None = None) -> MCPServer:
 
     @server.custom_route("/internal/allowance/{member_id}", methods=["GET"])
     async def allowance(request: Request) -> JSONResponse:
+        """Route, NOT a tool: how much the member has paid in this tax year, for the payments service's yearly limit."""
         return JSONResponse(service.allowance(request.path_params["member_id"]))
 
     @server.custom_route("/internal/nominations/{member_id}", methods=["GET"])
     async def nominations_for_review(request: Request) -> JSONResponse:
+        """Route, NOT a tool: current beneficiaries, shown to a colleague who is reviewing a case."""
         return JSONResponse(service.get_nominations(request.path_params["member_id"]))
 
     @server.custom_route("/internal/apply-reviewed-nominations", methods=["POST"])
     async def apply_reviewed(request: Request) -> JSONResponse:
+        """Route, NOT a tool: apply a nomination change a COLLEAGUE has approved (the only way a beneficiary under 18
+        can be added). Refused if the member's nominations changed since the request.
+        """
         body = await request.json()
         return JSONResponse(
             service.apply_reviewed_nominations(
@@ -89,11 +105,13 @@ def build_server(service: PensionService | None = None) -> MCPServer:
 
     @server.custom_route("/internal/reset", methods=["POST"])
     async def reset(request: Request) -> JSONResponse:
+        """Route, NOT a tool: restore the demo data."""
         service.reset()
         return JSONResponse({"status": "reset"})
 
     @server.custom_route("/health", methods=["GET"])
     async def health(request: Request) -> JSONResponse:
+        """Route: lets the status dots and the run script check that this service is up."""
         return JSONResponse({"status": "ok", "service": "pension"})
 
     return server

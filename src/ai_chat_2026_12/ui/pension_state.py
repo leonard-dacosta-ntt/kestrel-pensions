@@ -16,13 +16,18 @@ STAFF = ("Drew Reviewer", "Quinn Reviewer")
 
 @st.cache_resource
 def _shared_logs() -> dict[str, AuditLog | ActivityLog | CaseQueue]:
+    """The audit log, activity trail and case queue. `st.cache_resource` makes them ONE shared object for every browser
+    session of the running app.
+    """
     return {"audit": AuditLog(), "activity": ActivityLog(), "cases": CaseQueue()}
 
 
 def get_logs() -> dict[str, AuditLog | ActivityLog | CaseQueue]:
+    """The shared logs (see `_shared_logs`)."""
     return _shared_logs()
 
 
 def clear_logs() -> None:
+    """Empty all the shared logs (Reset demo data)."""
     for log in _shared_logs().values():
         log.clear()

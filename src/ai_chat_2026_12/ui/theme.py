@@ -29,11 +29,13 @@ div.stButton > button:hover {
 [data-testid="stMetricValue"] {font-size: 1.6rem; white-space: normal; overflow: visible; text-overflow: clip;}
 [data-testid="stMetricLabel"] {opacity: .75;}
 [data-testid="stVerticalBlockBorderWrapper"] {border-radius: 14px;}
+.menu-badge {display: inline-block; min-width: 24px; padding: 2px 9px; border-radius: 999px; background: #DC2626; color: #FFFFFF; font-size: 14px; font-weight: 700; line-height: 20px; text-align: center;}
 </style>
 """
 
 
 def inject_theme() -> None:
+    """Apply the shared look (colours, rounded cards, buttons) to the current page."""
     st.markdown(CSS, unsafe_allow_html=True)
 
 
@@ -44,6 +46,7 @@ def page_width(kind: str) -> None:
 
 
 def hero(title: str, subtitle: str) -> None:
+    """A large centred heading with a subtitle, for the empty-chat state."""
     st.markdown(
         f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p></div>',
         unsafe_allow_html=True,

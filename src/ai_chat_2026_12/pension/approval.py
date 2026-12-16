@@ -41,12 +41,14 @@ RISKY = {"create_payment", "update_nominations"}
 
 
 def _summary(value: Any, limit: int = 140) -> str:
+    """Shorten any value to one line, for the activity panel."""
     text = value if isinstance(value, str) else json.dumps(value, default=str)
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _result_text(result: Any) -> str:
+    """The plain text of a tool result, for the activity panel."""
     try:
         return " ".join(str(c.get("text", "")) for c in result.get("content", []))
     except AttributeError:
@@ -54,15 +56,27 @@ def _result_text(result: Any) -> str:
 
 
 class PensionGuard(HookProvider):
+    """The Strands hook that enforces the rules around EVERY tool call, whatever the model decides.
+
+    `before` runs ahead of a tool (identity, verification gate, confirmation) and `after` runs behind it (activity trail,
+    audit log, pending bank step). See the module docstring for the full list.
+    """
+
     def __init__(self, ctx: AssistantContext) -> None:
         self.ctx = ctx
 
     def register_hooks(self, registry: HookRegistry, **kwargs: Any) -> None:
+        """Tell Strands to call `before` and `after` around every tool call."""
         registry.add_callback(BeforeToolCallEvent, self.before)
         registry.add_callback(AfterToolCallEvent, self.after)
 
     # ------------------------------------------------------------------------------------------------ before
     def before(self, event: BeforeToolCallEvent) -> None:
+        """Runs before EVERY tool call.
+
+        It overwrites any `member_id` with the signed-in member's, then sends the two risky tools to their gates.
+        Setting `event.cancel_tool` stops the call; the text is what the model is told, so it is written as an instruction.
+        """
         name = event.tool_use["name"]
         args = event.tool_use["input"]
         if "member_id" in args:  # identity is enforced by the application, never chosen by the model
@@ -73,6 +87,9 @@ class PensionGuard(HookProvider):
             self._gate_nominations(event, args)
 
     def _verification_problem(self) -> str | None:
+        """Why a change cannot go ahead yet: no matching verification, or the verdict was 'escalate'.
+        Returns None when it can.
+        """
         v = self.ctx.verification
         if not v or v.get("member_id") != self.ctx.member_id:
             return "Verification has not been run for this request. Call assess_risk first, then try again."
@@ -84,6 +101,12 @@ class PensionGuard(HookProvider):
         return None
 
     def _gate_payment(self, event: BeforeToolCallEvent, args: dict[str, Any]) -> None:
+        """The gate for create_payment.
+
+        Re-checks the verification, the amount and the limits in code, then PAUSES for the member (a Strands interrupt)
+        and applies their confirm, edit or cancel. Only an explicit confirm or edit lets the payment run; anything else
+        cancels it. The card the member sees is built from the values computed here.
+        """
         ctx = self.ctx
         if problem := self._verification_problem():
             event.cancel_tool = problem
@@ -163,6 +186,11 @@ class PensionGuard(HookProvider):
         ctx.activity.add("HITL", "confirm_payment", f"£{calc['net']:,.2f}", f"{decision}: £{final:,.2f}")
 
     def _gate_nominations(self, event: BeforeToolCallEvent, args: dict[str, Any]) -> None:
+        """The gate for update_nominations.
+
+        Validates the list, refuses a beneficiary under 18 (a colleague must review that), then PAUSES for the member to
+        confirm the before and after. Only an explicit confirm lets the change run.
+        """
         ctx = self.ctx
         if problem := self._verification_problem():
             event.cancel_tool = problem
@@ -218,6 +246,9 @@ class PensionGuard(HookProvider):
 
     # ------------------------------------------------------------------------------------------------ after
     def after(self, event: AfterToolCallEvent) -> None:
+        """Runs after every tool call: records the activity trail, keeps the pending bank step, writes audit entries, and
+        tells the model when the member edited the amount so it reports what was really paid.
+        """
         ctx = self.ctx
         name = event.tool_use["name"]
         text = _result_text(event.result)

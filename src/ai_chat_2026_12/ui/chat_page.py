@@ -19,6 +19,7 @@ SUGGESTIONS = [
 
 
 def render() -> None:
+    """The plain Chat page: starter buttons, history, and a streamed reply from the model."""
     theme.page_width("narrow")
     messages: list[dict] = st.session_state.setdefault(MESSAGES, [])
 
@@ -59,5 +60,6 @@ def render() -> None:
 
 
 def _prepend(first: str, rest):
+    """Put an already-read first piece back in front of a stream, so the spinner can wait for the first token."""
     yield first
     yield from rest

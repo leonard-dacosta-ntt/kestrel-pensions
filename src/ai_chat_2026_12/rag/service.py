@@ -14,6 +14,11 @@ from ai_chat_2026_12.rag.vectorstore import VectorStore
 
 
 class RagService:
+    """Facade over the embedder and the vector store: index a PDF, search it, inspect it.
+
+    Everything else (the assistant's tools, the pages, the scripts) uses this and never touches the database directly.
+    """
+
     def __init__(
         self,
         embedder: Embedder,
@@ -41,6 +46,7 @@ class RagService:
         return len(chunks)
 
     def search(self, query: str, limit: int | None = None) -> list[Hit]:
+        """The passages most similar in meaning to the query: `limit` of them, or `top_k` by default."""
         vector = self._embedder.embed_one(query)
         return self._store.search(vector, limit or self._top_k)
 
@@ -49,7 +55,9 @@ class RagService:
         return format_hits(self.search(query))
 
     def count(self) -> int:
+        """How many chunks are stored."""
         return self._store.count()
 
     def sample(self, limit: int) -> list[dict[str, Any]]:
+        """Stored chunks together with their vectors, for the inspection view."""
         return self._store.sample(limit)
