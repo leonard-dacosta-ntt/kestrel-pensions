@@ -484,7 +484,7 @@ def test_a_timeout_is_explained_logged_and_the_assistant_recovers():
         "from tests.pension_fakes import FakeAgent\n"
         "from tests.test_pension_ui import _Boom\n"
         "from ai_chat_2026_12.ui import pension_page\n"
-        "def build(ctx):\n"
+        "def build(ctx, history=None):\n"
         "    fakes.BUILT.append(1)\n"
         "    if len(fakes.BUILT) == 1:\n"
         "        return _Boom(openai.APITimeoutError(request=httpx.Request('POST', 'http://x')))\n"

@@ -253,22 +253,23 @@ def _explain_failure(exc: Exception) -> str:
     """Plain words for the member, with the technical name for the presenter."""
     kind = type(exc).__name__
     return (
-        f"{failure_reason(exc)} I stopped and reconnected, so I have forgotten the earlier part of this chat: please send your "
+        f"{failure_reason(exc)} I stopped and reconnected. I still remember our earlier conversation: please send your "
         "request again. Nothing moves without your confirmation and your bank's authorisation, so it is safe to retry. "
         f"(Technical detail: {kind})"
     )
 
 
 def _recover_assistant() -> None:
-    """After a failure the assistant may be half way through a step and unable to continue, so start it afresh.
-    The chat on screen is kept, and a payment already waiting at the bank stays valid."""
+    """After a failure the assistant may be half way through a step and unable to continue, so rebuild it.
+    It keeps what it remembers of the conversation up to the last complete reply (the unfinished step is dropped), the chat
+    on screen is kept, and a payment already waiting at the bank stays valid."""
     ss = st.session_state
     ss[PENDING] = []
     ctx = ss.get(CTX)
     if ctx is not None:
         ctx.verification = None
         try:
-            ss[AGENT] = build_assistant(ctx)
+            ss[AGENT] = build_assistant(ctx, getattr(ss.get(AGENT), "messages", None))
         except Exception:
             log.exception("Could not rebuild the assistant")
 

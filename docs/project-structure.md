@@ -96,6 +96,7 @@ ai_chat_2026_12/
     ├── test_neutrality.py          No real company or vendor names anywhere in the project
     ├── test_error_handling.py      Malformed requests get a 400, failures are logged, and pages explain a failed model call
     ├── test_streaming.py           Words and steps arrive as they happen, failures still reach the page
+    ├── test_assistant_memory.py    The assistant keeps its conversation after a failure and when the chat gets long
     ├── test_menu.py                What counts as unread, how the badge is drawn, and that the menu follows new cases
     ├── test_docs.py                The docs index, the paths named in docs, and this tree stay up to date
     ├── test_services_http.py       The running services over real MCP and HTTP (skipped if they are down)

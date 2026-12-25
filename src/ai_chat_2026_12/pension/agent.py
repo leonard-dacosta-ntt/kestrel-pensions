@@ -6,6 +6,7 @@ import os
 
 from strands import Agent
 from strands.agent.a2a_agent import A2AAgent
+from strands.agent.conversation_manager import SummarizingConversationManager
 from strands.tools.mcp import MCPClient
 
 from ai_chat_2026_12.pension.approval import PensionGuard
@@ -96,8 +97,24 @@ def close_context(ctx: AssistantContext) -> None:
             stop(None, None, None)
 
 
-def build_assistant(ctx: AssistantContext) -> Agent:
-    """The agent keeps the conversation (agent.messages): keep ONE per member session."""
+def settled_history(messages: list[dict] | None) -> list[dict]:
+    """The conversation up to the last COMPLETE exchange: ends on an assistant reply that is not asking for a tool.
+
+    A run that failed or paused part way leaves a user message, a tool call or a tool result at the end. Handing that
+    to a new agent would make the model reject it, so the unfinished step is dropped and the member simply asks again."""
+    history = list(messages or [])
+    while history and not (
+        history[-1].get("role") == "assistant" and not any("toolUse" in b for b in history[-1].get("content", []))
+    ):
+        history.pop()
+    return history
+
+
+def build_assistant(ctx: AssistantContext, history: list[dict] | None = None) -> Agent:
+    """The agent keeps the conversation (agent.messages): keep ONE per member session.
+
+    Old turns are summarised when the chat gets long, not thrown away. Pass `history` to carry a conversation into a
+    rebuilt agent."""
     mcp_tools = ctx.pension.list_tools_sync() + ctx.payments.list_tools_sync()
     return Agent(
         name="Pension assistant",
@@ -105,5 +122,7 @@ def build_assistant(ctx: AssistantContext) -> Agent:
         tools=[*make_local_tools(ctx), *mcp_tools],
         hooks=[PensionGuard(ctx)],
         system_prompt=SYSTEM_PROMPT,
+        messages=settled_history(history),
+        conversation_manager=SummarizingConversationManager(summary_ratio=0.3, preserve_recent_messages=10),
         callback_handler=None,
     )
